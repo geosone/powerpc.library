@@ -284,6 +284,8 @@
 #define HID0_ILOCK              0x00002000
 #define HID0_DLOCK              0x00001000
 #define HID0_SGE                0x00000080
+#define SUP1200_ENV_NO_L2FLUSH  1               /* sonnet/DisL2Flush bit 0: upstream meaning */
+#define SUP1200_ENV_NO_HANDOVER 2               /* bit 1: no cache flush at every processor hand-over */
 #define HID0_DCFA               0x00000040      /* data cache flush assist (750GX/GL) */
 #define HID0_BTIC               0x00000020
 #define HID0_BHTE               0x00000004

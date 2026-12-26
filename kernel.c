@@ -1327,13 +1327,13 @@ PPCKERNEL VOID KFreeMsgFramePPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, 
 *	to or from the 68k passes. Writes all modified data back and empties the data
 *	caches; on receive the instruction cache is emptied as well, because the 68k may
 *	have loaded code. With pp_CacheDisDFlushAll set (environment) only upstream's
-*	selective flushes remain.
+*	selective flushes remain (environment sonnet/DisL2Flush, bit 1).
 *
 *********************************************************************************************/
 
 PPCKERNEL VOID KSwitchCaches(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("r4") ULONG receive)
 {
-    if (PowerPCBase->pp_CacheDisDFlushAll)
+    if (PowerPCBase->pp_CacheDisDFlushAll & SUP1200_ENV_NO_HANDOVER)
     {
         return;
     }
@@ -1394,7 +1394,11 @@ PPCKERNEL VOID FlushDCache(__reg("r3") struct PrivatePPCBase* PowerPCBase)
 {
     ULONG cacheSize;
 
+#ifdef SUP1200
+    if (PowerPCBase->pp_CacheDisDFlushAll & SUP1200_ENV_NO_L2FLUSH)
+#else
     if (PowerPCBase->pp_CacheDisDFlushAll)
+#endif
     {
         cacheSize = 0;
     }
