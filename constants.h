@@ -195,6 +195,8 @@
 #define DEVICE_TD1200           0x1200      //SpeedUP PPC 1200: not a PCI device, internal ID only
 //SpeedUP PPC 1200 own register page (project docs/abi.md), 32 bit big endian
 #define TD1200_CSR_BASE         0xD0000000
+#define TD1200_BUS_HZ           0x28            //bus clock of the PowerPC in Hz, 0 = not given
+#define TD1200_CPU_HZ           0x2C            //core clock of the PowerPC in Hz, 0 = not given
 #define TD1200_PPC_RUN          0x10        //68k only: 1 = release the PowerPC from reset
 #define TD1200_DOORBELL_SET     0x18        //write 1 bits: set in the pending word of the other CPU
 #define TD1200_DOORBELL_ACK     0x1C        //write 1 bits: clear in the own pending word

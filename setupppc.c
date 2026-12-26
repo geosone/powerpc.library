@@ -696,6 +696,36 @@ PPCSETUP void setupCaches(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg(
 
     switch (PowerPCBase->pp_DeviceID)
     {
+#ifdef TD1200
+        case DEVICE_TD1200:
+        {
+            l2Size = 0;
+
+            if (!(value0 & (HID0_ICE | HID0_DCE)))
+            {
+                //switch the first level caches on with an invalidate
+                value0 |= HID0_ICE | HID0_DCE | HID0_SGE | HID0_BTIC | HID0_BHTE;
+                setHID0(value0 | HID0_ICFI | HID0_DCFI);
+                setHID0(value0);
+            }
+
+            if (getPVR() >> 24 == 0x70)
+            {
+                //750FX/GX/GL family: second level cache inside the processor
+                l2Size = L2_SIZE_1M;
+
+                if (!(getL2CR() & L2CR_L2E))
+                {
+                    setL2CR(L2CR_L2I);
+                    while (getL2CR() & L2CR_L2IP);
+                    setL2CR(L2CR_L2E);
+                }
+            }
+
+            PowerPCBase->pp_CPUSpeed = readmemLongPPC(TD1200_CSR_BASE, TD1200_CPU_HZ);
+            break;
+        }
+#endif
         case DEVICE_HARRIER:
         {
             value0 |= HID0_ICE | HID0_DCE | HID0_SGE | HID0_BTIC | HID0_BHTE;
@@ -1095,6 +1125,19 @@ PPCSETUP void setupPPC(__reg("r3") struct InitData* initData)
             busclock = BUSCLOCK_E300 >> 1;
             break;
         }
+#ifdef TD1200
+        case DEVICE_TD1200:
+        {
+            //the card states its bus clock; the time slice is 1/50 s as for the other cards
+            ULONG hz = readmemLongPPC(TD1200_CSR_BASE, TD1200_BUS_HZ);
+            if (hz)
+            {
+                busclock = hz;
+                quantum = hz / 200;
+            }
+            break;
+        }
+#endif
         case DEVICE_MPC107:
         {
             if (initData->id_ConfigBase != 0x13)

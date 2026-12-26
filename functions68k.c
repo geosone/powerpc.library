@@ -264,6 +264,27 @@ LIBFUNC68K LONG myCRunPPC(__reg("a6") struct PrivatePPCBase* PowerPCBase, __reg(
         }
         ULONG appendix = (ULONG)&destName[pointer];
         *((ULONG*)(appendix)) = ID_PPC;
+#ifdef TD1200
+        //WarpOS documentation: the mirror task of a shell process also gets the process number
+        if ((comLineInt) && (thisProc->pr_TaskNum > 0))
+        {
+            char digits[12];
+            ULONG num = (ULONG)thisProc->pr_TaskNum;
+            int count = 0;
+
+            while ((num) && (count < 10))
+            {
+                digits[count++] = '0' + (num % 10);
+                num = num / 10;
+            }
+            pointer += 4;
+            while ((count) && (pointer < 254))
+            {
+                destName[pointer++] = digits[--count];
+            }
+            destName[pointer] = 0;
+        }
+#endif
     }
 
     struct MsgFrame* myFrame = CreateMsgFrame(PowerPCBase);
