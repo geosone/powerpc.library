@@ -171,7 +171,7 @@ ULONG                       pp_BridgeMPIC;
 struct UtilityBase*         pp_UtilityBase;
 ULONG                       pp_PPCMemBase;
 struct ExecBase*            pp_SysBase68k;          /* copy of PPC_SysLib for the PowerPC side */
-ULONG                       pp_PadConst[1];         /* to 0x80 */
+ULONG                       pp_Env68k;              /* sonnet/SUPCache68k: switches of the 68k side (to 0x80) */
 UBYTE                       pp_DebugLevel;          /* 0x80 */
 UBYTE                       pp_EnAlignExc;
 UBYTE                       pp_EnDAccessExc;

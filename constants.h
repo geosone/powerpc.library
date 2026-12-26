@@ -286,6 +286,8 @@
 #define HID0_SGE                0x00000080
 #define SUP1200_ENV_NO_L2FLUSH  1               /* sonnet/DisL2Flush bit 0: upstream meaning */
 #define SUP1200_ENV_NO_HANDOVER 2               /* bit 1: no cache flush at every processor hand-over */
+#define SUP1200_ENV68K_NO_SEND  1               /* sonnet/SUPCache68k bit 0: 68k does not flush before the doorbell */
+#define SUP1200_ENV68K_NO_RECV  2               /* bit 1: 68k does not flush when it takes a message */
 #define HID0_DCFA               0x00000040      /* data cache flush assist (750GX/GL) */
 #define HID0_BTIC               0x00000020
 #define HID0_BHTE               0x00000004

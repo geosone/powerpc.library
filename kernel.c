@@ -1652,7 +1652,11 @@ PPCKERNEL VOID KSetCache(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("
             }
             case CACHE_TOGGLEDFLUSH:
             {
+                #ifdef SUP1200
+                PowerPCBase->pp_CacheDisDFlushAll ^= SUP1200_ENV_NO_L2FLUSH;
+#else
                 PowerPCBase->pp_CacheDisDFlushAll = !PowerPCBase->pp_CacheDisDFlushAll;
+#endif
                 break;
             }
         }

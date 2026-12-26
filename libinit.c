@@ -918,6 +918,7 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
     myBase->pp_UtilityBase             = UtilityBase;
 #ifdef SUP1200
     myBase->pp_SysBase68k              = SysBase;
+    myBase->pp_Env68k                  = doENV(myConsts, (UBYTE*)"sonnet/SUPCache68k");
 #endif
     myBase->pp_PPCMemBase              = myConsts->ic_MemBase;
 
