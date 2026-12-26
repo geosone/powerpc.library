@@ -276,6 +276,9 @@ struct MsgPortPPC* mySetReplyPortPPC(struct PrivatePPCBase* PowerPCBase, struct 
 ULONG mySnoopTask(struct PrivatePPCBase* PowerPCBase, struct TagItem* taglist);
 VOID myEndSnoopTask(struct PrivatePPCBase* PowerPCBase, ULONG id);
 VOID myGetHALInfo(struct PrivatePPCBase* PowerPCBase, struct TagItem* taglist);
+#ifdef SUP1200
+VOID KSwitchCaches(struct PrivatePPCBase* PowerPCBase, ULONG receive);
+#endif
 VOID mySetScheduling(struct PrivatePPCBase* PowerPCBase, struct TagItem* taglist);
 struct TaskPPC* myFindTaskByID(struct PrivatePPCBase* PowerPCBase, LONG id);
 LONG mySetNiceValue(struct PrivatePPCBase* PowerPCBase, struct TaskPPC* task, LONG nice);

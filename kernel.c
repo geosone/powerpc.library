@@ -183,11 +183,22 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
                         writememLongPPC(SUP1200_CSR_BASE, SUP1200_DOORBELL_ACK, SUP1200_DB_MSG);
                     }
                     struct MsgFrame* msgFrame;
-
+#ifdef SUP1200
+                    ULONG gotMsg = 0;
+#endif
                     while (msgFrame = KGetMsgFramePPC(PowerPCBase))
                     {
                         AddTailPPC((struct List*)&PowerPCBase->pp_MsgQueue, (struct Node*)msgFrame);
+#ifdef SUP1200
+                        gotMsg = 1;
+#endif
                     }
+#ifdef SUP1200
+                    if (gotMsg)
+                    {
+                        KSwitchCaches(PowerPCBase, 1);  //drop what the 68k may have changed meanwhile
+                    }
+#endif
                     break;
 		        }
 		        case DEVICE_MPC8343E:
@@ -1226,6 +1237,9 @@ PPCKERNEL VOID KSendMsgFramePPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, 
 
 		case DEVICE_SUP1200:
 		{
+#ifdef SUP1200
+            KSwitchCaches(PowerPCBase, 0);      //the 68k must see everything written so far
+#endif
             struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
 			*((ULONG*)(myFIFO->kf_MIOPH)) = (ULONG)msgFrame;
 			myFIFO->kf_MIOPH = (myFIFO->kf_MIOPH + 4) & 0xffff3fff;
@@ -1304,6 +1318,71 @@ PPCKERNEL VOID KFreeMsgFramePPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, 
 
 	return;
 }
+
+#ifdef SUP1200
+/********************************************************************************************
+*
+*	Cache hand-over between the processors (SUP1200: one address map, no bus snooping
+*	on the PowerPC side). Called with exceptions off at the two places every message
+*	to or from the 68k passes. Writes all modified data back and empties the data
+*	caches; on receive the instruction cache is emptied as well, because the 68k may
+*	have loaded code. With pp_CacheDisDFlushAll set (environment) only upstream's
+*	selective flushes remain.
+*
+*********************************************************************************************/
+
+PPCKERNEL VOID KSwitchCaches(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("r4") ULONG receive)
+{
+#ifdef DEBUG
+    writememLongPPC(SUP1200_CSR_BASE, 0x1f4, receive);      //test build: count the calls
+#endif
+    if (PowerPCBase->pp_CacheDisDFlushAll)
+    {
+        return;
+    }
+
+    ULONG hid0 = getHID0();
+
+    if (hid0 & HID0_DCE)
+    {
+        ULONG mem = CACHE_FLUSH_BASE;
+        ULONG mem2 = mem;
+
+        //first level: replace every line (flush assist makes the sweep exact), then drop the swept lines
+        setHID0(hid0 | HID0_DCFA);
+
+        for (int i = 0; i < CACHE_L1SIZE; i++)
+        {
+            loadWord(mem);
+            mem += CACHELINE_SIZE;
+        }
+        for (int i = 0; i < CACHE_L1SIZE; i++)
+        {
+            dFlush(mem2);
+            mem2 += CACHELINE_SIZE;
+        }
+        setHID0(hid0);
+
+        //second level (write-through): global invalidate with the cache switched off
+        ULONG l2cr = getL2CR();
+
+        if (l2cr & L2CR_L2E)
+        {
+            setL2CR(l2cr & ~L2CR_L2E);
+            setL2CR((l2cr & ~L2CR_L2E) | L2CR_L2I);
+            while (getL2CR() & L2CR_L2IP);
+            setL2CR(l2cr);
+        }
+    }
+
+    if ((receive) && (hid0 & HID0_ICE))
+    {
+        setHID0(hid0 | HID0_ICFI);
+        setHID0(hid0);
+    }
+    return;
+}
+#endif
 
 /********************************************************************************************
 *

@@ -1107,6 +1107,16 @@ FUNC68K ULONG GortInt(__reg("a1") APTR data, __reg("a5") APTR code)
 			{
                 writememL(SUP1200_CSR_BASE, SUP1200_DOORBELL_ACK, SUP1200_DB_MSG);
                 flag = 1;
+#ifdef SUP1200
+                //cache hand-over, receiving side: drop what the PowerPC may have changed
+#ifdef DEBUG
+                writememL(SUP1200_CSR_BASE, 0x1f4, 1);
+#endif
+                if (!(PowerPCBase->pp_CacheDisDFlushAll))
+                {
+                    CacheClearU();
+                }
+#endif
 			}
             break;
 		}
@@ -1348,6 +1358,16 @@ void SendMsgFrame(struct PrivatePPCBase* PowerPCBase, struct MsgFrame* msgFrame)
         {
             struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
 
+#ifdef SUP1200
+            //cache hand-over, sending side: the PowerPC must see everything written so far
+#ifdef DEBUG
+            writememL(SUP1200_CSR_BASE, 0x1f4, 0);
+#endif
+            if (!(PowerPCBase->pp_CacheDisDFlushAll))
+            {
+                CacheClearU();
+            }
+#endif
             *((ULONG*)(myFIFO->kf_MIIPH)) = (ULONG)msgFrame;
             myFIFO->kf_MIIPH = (myFIFO->kf_MIIPH + 4) & 0xffff3fff;
             writememL(SUP1200_CSR_BASE, SUP1200_DOORBELL_SET, SUP1200_DB_MSG);
