@@ -221,6 +221,18 @@ struct PPCBase *mymakeLibrary(struct InternalConsts *myConsts, ULONG funPointer)
 
     CopyMem((APTR)(funPointer+4), funMem, funSize);
 
+#ifdef SUP1200
+    //the base starts on a cache line boundary: its blocks are whole lines per writer (libstructs.h)
+    if (!(baseMem = (char *)AllocVec((sizeof(struct PrivatePPCBase)) + (NEGSIZEALIGN) + 32, MEMF_PUBLIC|MEMF_PPC|MEMF_REVERSE|MEMF_CLEAR)))
+    {
+        return NULL;
+    }
+
+    PowerPCBase = (struct PPCBase*)(((ULONG)baseMem + (NEGSIZEALIGN) + 31) & ~31UL);
+
+    PowerPCBase->PPC_LibNode.lib_PosSize = sizeof(struct PrivatePPCBase);
+    PowerPCBase->PPC_LibNode.lib_NegSize = (ULONG)PowerPCBase - (ULONG)baseMem;
+#else
     if (!(baseMem = (char *)AllocVec((sizeof(struct PrivatePPCBase)) + (NEGSIZEALIGN), MEMF_PUBLIC|MEMF_PPC|MEMF_REVERSE|MEMF_CLEAR)))
     {
         return NULL;
@@ -230,6 +242,7 @@ struct PPCBase *mymakeLibrary(struct InternalConsts *myConsts, ULONG funPointer)
 
     PowerPCBase->PPC_LibNode.lib_PosSize = sizeof(struct PrivatePPCBase);
     PowerPCBase->PPC_LibNode.lib_NegSize = NEGSIZEALIGN;
+#endif
 
     baseMem = (UBYTE*)PowerPCBase;
 
@@ -903,6 +916,9 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
     myBase->pp_MirrorList.mlh_Head     = (struct MinNode*)&myBase->pp_MirrorList.mlh_Tail;
     myBase->pp_MirrorList.mlh_TailPred = (struct MinNode*)&myBase->pp_MirrorList.mlh_Head;
     myBase->pp_UtilityBase             = UtilityBase;
+#ifdef SUP1200
+    myBase->pp_SysBase68k              = SysBase;
+#endif
     myBase->pp_PPCMemBase              = myConsts->ic_MemBase;
 
     myZeroPage->zp_SysBase      = SysBase;

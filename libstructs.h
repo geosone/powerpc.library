@@ -148,6 +148,37 @@ struct SignalSemaphorePPC   ls_Semaphore;
 ULONG                       ls_Reserved[8];
 };
 
+#ifdef SUP1200
+/*
+ * SUP1200: both processors see the base at the same address and the PowerPC caches it, with
+ * no bus snooping. The base is therefore split by writer into blocks of whole cache lines
+ * (the base itself is placed on a 32-byte boundary, see mymakeLibrary):
+ *   0x00-0x5F  written by the 68k while the system runs (Library node, mirror list,
+ *              MasterControl port); the PowerPC kernel does not touch these lines
+ *   0x60-0x7F  set once before the PowerPC is started, read-only afterwards for both
+ *   0x80-...   owned by the PowerPC; the 68k only reads, and only after a hand-over
+ * kernel.s uses POWERPCBASE_THISPPCTASK (constantsppc.i) - keep it in step with this.
+ */
+struct PrivatePPCBase {
+struct PPCBase              pp_PowerPCBase;         /* 0x00, 52 bytes */
+struct MinList              pp_MirrorList;          /* 0x34 */
+struct MsgPort*             pp_MasterControl;       /* 0x40 */
+ULONG                       pp_Pad68k[7];           /* to 0x60 */
+ULONG                       pp_DeviceID;            /* 0x60 */
+ULONG                       pp_BridgeConfig;
+ULONG                       pp_BridgeMsgs;
+ULONG                       pp_BridgeMPIC;
+struct UtilityBase*         pp_UtilityBase;
+ULONG                       pp_PPCMemBase;
+struct ExecBase*            pp_SysBase68k;          /* copy of PPC_SysLib for the PowerPC side */
+ULONG                       pp_PadConst[1];         /* to 0x80 */
+UBYTE                       pp_DebugLevel;          /* 0x80 */
+UBYTE                       pp_EnAlignExc;
+UBYTE                       pp_EnDAccessExc;
+UBYTE                       pp_Pad;
+ULONG                       pp_TaskExitCode;
+ULONG                       pp_PPCMemSize;
+#else
 struct PrivatePPCBase {
 struct PPCBase              pp_PowerPCBase;
 struct MinList              pp_MirrorList;
@@ -164,6 +195,7 @@ UBYTE                       pp_Pad;
 ULONG                       pp_TaskExitCode;
 ULONG                       pp_PPCMemBase;
 ULONG                       pp_PPCMemSize;
+#endif
 volatile ULONG              pp_Mutex;
 ULONG                       pp_L2Size;
 ULONG                       pp_CurrentL2Size;
@@ -245,6 +277,9 @@ struct BATArray             pp_ExceptionBATs[4];
 struct BATArray             pp_StoredBATs[4];
 struct BATArray             pp_SystemBATs[4];
 ULONG                       pp_SystemSegs[16];
+#ifdef SUP1200
+ULONG                       pp_PadEnd[8];           /* the last line is not shared with a neighbour */
+#endif
 };
 
 struct killFIFO {

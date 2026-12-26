@@ -119,7 +119,11 @@
 .set GPR4,                      4*4
 
 .set POWERPCBASE,               0x10              #Align this number with the zp struct in libstructs.h
+.ifdef SUP1200
+.set POWERPCBASE_THISPPCTASK,   0xB8              #pp_ThisPPCProc in the SUP1200 layout of struct PrivatePPCBase
+.else
 .set POWERPCBASE_THISPPCTASK,   0x94              #debugdebug need to find to link this to libstruct.h
+.endif
 .set PPCTASK_CONTEXMEM,         0x64
 .set PPCMEMHEADER,              8
 

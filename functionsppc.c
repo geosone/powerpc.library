@@ -102,7 +102,11 @@ PPCFUNCTION LONG myRun68K(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg(
 	myFrame->mf_Message.mn_Node.ln_Type = NT_MESSAGE;
 	myFrame->mf_Message.mn_Length = sizeof(struct MsgFrame);
 
+	#ifdef SUP1200
+	if ((APTR)PowerPCBase->pp_SysBase68k == PPStruct->PP_Code)
+#else
 	if (PowerPCBase->pp_PowerPCBase.PPC_SysLib == PPStruct->PP_Code)
+#endif
 	{
 		if((PPStruct->PP_Offset == _LVOAllocMem) || (PPStruct->PP_Offset == _LVOAllocVec))
 		{
