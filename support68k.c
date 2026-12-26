@@ -26,7 +26,7 @@
 #include <powerpc/powerpc.h>
 #include <proto/exec.h>
 #include <proto/dos.h>
-#ifndef TD1200
+#ifndef SUP1200
 #include <proto/prometheus.h>
 #endif
 #include <dos/doshunks.h>
@@ -426,7 +426,7 @@ PATCH68K APTR patchAllocMem(__reg("d0") ULONG byteSize, __reg("d1") ULONG attrib
                    __reg("a6") struct ExecBase* SysBase)
 {
     APTR (*AllocMem_ptr)(__reg("d0") ULONG, __reg("d1") ULONG, __reg("a6") struct ExecBase*) = OldAllocMem;
-#ifdef TD1200
+#ifdef SUP1200
     //Both processors reach all memory: nothing is redirected into the kernel area.
     return ((*AllocMem_ptr)(byteSize, attributes, SysBase));
 #endif
@@ -839,7 +839,7 @@ FUNC68K void MasterControl(void)
     struct DosLibrary* DOSBase = PowerPCBase->pp_PowerPCBase.PPC_DosLib;
 	struct MsgFrame* myFrame;
     struct MsgPort* mcPort;
-#ifdef TD1200
+#ifdef SUP1200
 	struct PPCZeroPage* myZP = PPC_ZEROPAGE;
 #else
 	struct PPCZeroPage* myZP = (struct PPCZeroPage*)PowerPCBase->pp_PPCMemBase;
@@ -1101,11 +1101,11 @@ FUNC68K ULONG GortInt(__reg("a1") APTR data, __reg("a5") APTR code)
             }
             break;
 		}
-		case DEVICE_TD1200:
+		case DEVICE_SUP1200:
 		{
-			if ((data == (APTR)SUPERKEY) || (readmemL(TD1200_CSR_BASE, TD1200_PENDING_68K) & TD1200_DB_MSG))
+			if ((data == (APTR)SUPERKEY) || (readmemL(SUP1200_CSR_BASE, SUP1200_PENDING_68K) & SUP1200_DB_MSG))
 			{
-                writememL(TD1200_CSR_BASE, TD1200_DOORBELL_ACK, TD1200_DB_MSG);
+                writememL(SUP1200_CSR_BASE, SUP1200_DOORBELL_ACK, SUP1200_DB_MSG);
                 flag = 1;
 			}
             break;
@@ -1290,7 +1290,7 @@ struct MsgFrame* CreateMsgFrame(struct PrivatePPCBase* PowerPCBase)
             }
             case DEVICE_MPC8343E:
             case DEVICE_MPC8314E:
-            case DEVICE_TD1200:
+            case DEVICE_SUP1200:
             {
                 msgFrame = *((ULONG*)(myFIFO->kf_MIIFT));
                 myFIFO->kf_MIIFT = (myFIFO->kf_MIIFT + 4) & 0xffff3fff;
@@ -1344,13 +1344,13 @@ void SendMsgFrame(struct PrivatePPCBase* PowerPCBase, struct MsgFrame* msgFrame)
             break;
         }
 
-        case DEVICE_TD1200:
+        case DEVICE_SUP1200:
         {
             struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
 
             *((ULONG*)(myFIFO->kf_MIIPH)) = (ULONG)msgFrame;
             myFIFO->kf_MIIPH = (myFIFO->kf_MIIPH + 4) & 0xffff3fff;
-            writememL(TD1200_CSR_BASE, TD1200_DOORBELL_SET, TD1200_DB_MSG);
+            writememL(SUP1200_CSR_BASE, SUP1200_DOORBELL_SET, SUP1200_DB_MSG);
             break;
         }
         case DEVICE_MPC8343E:
@@ -1406,7 +1406,7 @@ void FreeMsgFrame(struct PrivatePPCBase* PowerPCBase, struct MsgFrame* msgFrame)
         }
         case DEVICE_MPC8343E:
         case DEVICE_MPC8314E:
-            case DEVICE_TD1200:
+            case DEVICE_SUP1200:
         {
             struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
 
@@ -1461,7 +1461,7 @@ struct MsgFrame* GetMsgFrame(struct PrivatePPCBase* PowerPCBase)
             }
             case DEVICE_MPC8343E:
             case DEVICE_MPC8314E:
-            case DEVICE_TD1200:
+            case DEVICE_SUP1200:
             {
                 if (myFIFO->kf_MIOPT == myFIFO->kf_MIOPH)
                 {

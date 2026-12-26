@@ -109,8 +109,8 @@ PPCSETUP void setupPT(void)
         ptSize = 0x10000;
     }
 
-#ifdef TD1200
-    ptLoc = TD1200_RAM_TOP - (2 * ptSize);
+#ifdef SUP1200
+    ptLoc = SUP1200_RAM_TOP - (2 * ptSize);
     setSDR1(ptLoc | ((ptSize >> 16) - 1));
     for (int i = 0; i < (ptSize >> 2); i++)
     {
@@ -193,21 +193,21 @@ PPCSETUP void mmuSetup(__reg("r3") struct InitData* initData)
 
     myZP->zp_PageTableSize = (1 << PTSizeShift);
 
-#ifdef TD1200
+#ifdef SUP1200
     //One address map: everything is mapped identically (effective = physical).
     //Fixed here: register page, block, message area, kernel area. All other addresses get
     //their page table entry on first access (KMapIdentity in kernel.c).
-    myZP->zp_PageTableSize = TD1200_PT_SIZE;
+    myZP->zp_PageTableSize = SUP1200_PT_SIZE;
     setupPT();
 
-    if (!(setupTBL(TD1200_CSR_BASE, TD1200_CSR_BASE + 0x10000, TD1200_CSR_BASE,
+    if (!(setupTBL(SUP1200_CSR_BASE, SUP1200_CSR_BASE + 0x10000, SUP1200_CSR_BASE,
                    PTE_CACHE_INHIBITED | PTE_GUARDED, PP_USER_RW)))
     {
         initData->id_Status = ERR_PPCMMU;
         return;
     }
     startEffAddr = initData->id_MemBase + OFFSET_SYSMEM;
-    endEffAddr   = TD1200_RAM_TOP - TD1200_BLOCK_SIZE;       //includes the page table itself
+    endEffAddr   = SUP1200_RAM_TOP - SUP1200_BLOCK_SIZE;       //includes the page table itself
     if (!(setupTBL(startEffAddr, endEffAddr, startEffAddr, PTE_COPYBACK, PP_USER_RW)))
     {
         initData->id_Status = ERR_PPCMMU;
@@ -490,8 +490,8 @@ PPCSETUP void setupFIFOs(__reg("r3") struct InitData* initData)
             writememLongPPC(PPC_XCSR_BASE, XCSR_MIOPH, (SIZE_HFIFO * 3));
             break;
         }
-#ifdef TD1200
-        case DEVICE_TD1200:
+#ifdef SUP1200
+        case DEVICE_SUP1200:
         {
             //one address map: the rings are addressed where they lie in the kernel area
             memIF    = memBase + FIFO_OFFSET;
@@ -696,8 +696,8 @@ PPCSETUP void setupCaches(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg(
 
     switch (PowerPCBase->pp_DeviceID)
     {
-#ifdef TD1200
-        case DEVICE_TD1200:
+#ifdef SUP1200
+        case DEVICE_SUP1200:
         {
             l2Size = 0;
 
@@ -722,7 +722,7 @@ PPCSETUP void setupCaches(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg(
                 }
             }
 
-            PowerPCBase->pp_CPUSpeed = readmemLongPPC(TD1200_CSR_BASE, TD1200_CPU_HZ);
+            PowerPCBase->pp_CPUSpeed = readmemLongPPC(SUP1200_CSR_BASE, SUP1200_CPU_HZ);
             break;
         }
 #endif
@@ -1024,7 +1024,7 @@ PPCSETUP void setupPPC(__reg("r3") struct InitData* initData)
 
     ULONG* memx = 0;
 
-#ifdef TD1200
+#ifdef SUP1200
     ULONG* IdleTask = (ULONG*)(initData->id_MemBase + OFFSET_SYSMEM);
 #else
     ULONG* IdleTask = (ULONG*)OFFSET_SYSMEM;
@@ -1125,11 +1125,11 @@ PPCSETUP void setupPPC(__reg("r3") struct InitData* initData)
             busclock = BUSCLOCK_E300 >> 1;
             break;
         }
-#ifdef TD1200
-        case DEVICE_TD1200:
+#ifdef SUP1200
+        case DEVICE_SUP1200:
         {
             //the card states its bus clock; the time slice is 1/50 s as for the other cards
-            ULONG hz = readmemLongPPC(TD1200_CSR_BASE, TD1200_BUS_HZ);
+            ULONG hz = readmemLongPPC(SUP1200_CSR_BASE, SUP1200_BUS_HZ);
             if (hz)
             {
                 busclock = hz;

@@ -26,10 +26,10 @@
 #include "Internalsppc.h"
 #pragma pack(pop)
 
-#ifdef TD1200
+#ifdef SUP1200
 /********************************************************************************************
 *
-*    TD1200: enters an identity page table entry for an address that has none yet.
+*    SUP1200: enters an identity page table entry for an address that has none yet.
 *    Card RAM is mapped cached, everything else (chip RAM, custom chips, PCI, registers)
 *    cache inhibited and guarded. Page 0 and the last page are never mapped.
 *    Entries of the kernel area are never replaced.
@@ -46,7 +46,7 @@ PPCKERNEL BOOL KMapIdentity(__reg("r3") ULONG addr, __reg("r4") ULONG seed)
     {
         return FALSE;
     }
-    if ((addr >= 0x40000000) && (addr < TD1200_RAM_TOP))
+    if ((addr >= 0x40000000) && (addr < SUP1200_RAM_TOP))
     {
         wimg = PTE_COPYBACK;
     }
@@ -88,7 +88,7 @@ PPCKERNEL BOOL KMapIdentity(__reg("r3") ULONG addr, __reg("r4") ULONG seed)
     for (n = 0; n < 8; n++)
     {
         slot = (ULONG*)(pteg + (((seed + n) & 7) << 3));
-        if ((slot[1] < (TD1200_RAM_TOP - TD1200_KAREA_SIZE)) || (slot[1] >= TD1200_RAM_TOP))
+        if ((slot[1] < (SUP1200_RAM_TOP - SUP1200_KAREA_SIZE)) || (slot[1] >= SUP1200_RAM_TOP))
         {
             ULONG ea = 0;
             slot[0] = 0;
@@ -129,13 +129,13 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
     iframe->if_ExcNum = ExceptionVector >> 8;
     iframe->if_Context.ec_ExcID = 1 << iframe->if_ExcNum;
 
-#if defined(TD1200) && defined(DEBUG)
+#if defined(SUP1200) && defined(DEBUG)
     //Test builds: trace every exception except timer and interrupt to the emulator's trace word.
     if ((ExceptionVector != VEC_DECREMENTER) && (ExceptionVector != VEC_EXTERNAL))
     {
-        writememLongPPC(TD1200_CSR_BASE, 0x1f0, ExceptionVector);
-        writememLongPPC(TD1200_CSR_BASE, 0x1f0, iframe->if_Context.ec_UPC.ec_SRR0);
-        writememLongPPC(TD1200_CSR_BASE, 0x1f0, iframe->if_Context.ec_DAR);
+        writememLongPPC(SUP1200_CSR_BASE, 0x1f0, ExceptionVector);
+        writememLongPPC(SUP1200_CSR_BASE, 0x1f0, iframe->if_Context.ec_UPC.ec_SRR0);
+        writememLongPPC(SUP1200_CSR_BASE, 0x1f0, iframe->if_Context.ec_DAR);
     }
 #endif
     switch (ExceptionVector)
@@ -169,18 +169,18 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
                     break;
 		        }
 
-		        case DEVICE_TD1200:
+		        case DEVICE_SUP1200:
 		        {
-                    ULONG pending = readmemLongPPC(TD1200_CSR_BASE, TD1200_PENDING_PPC);
-                    if (pending & TD1200_DB_CAUSE)
+                    ULONG pending = readmemLongPPC(SUP1200_CSR_BASE, SUP1200_PENDING_PPC);
+                    if (pending & SUP1200_DB_CAUSE)
                     {
-                        writememLongPPC(TD1200_CSR_BASE, TD1200_DOORBELL_ACK, TD1200_DB_CAUSE);
+                        writememLongPPC(SUP1200_CSR_BASE, SUP1200_DOORBELL_ACK, SUP1200_DB_CAUSE);
                         CommonExcHandler(PowerPCBase, iframe, (struct List*)&PowerPCBase->pp_ExcInterrupt);
                     }
                     //acknowledge first: a frame posted while draining sets the bit again
-                    if (pending & TD1200_DB_MSG)
+                    if (pending & SUP1200_DB_MSG)
                     {
-                        writememLongPPC(TD1200_CSR_BASE, TD1200_DOORBELL_ACK, TD1200_DB_MSG);
+                        writememLongPPC(SUP1200_CSR_BASE, SUP1200_DOORBELL_ACK, SUP1200_DB_MSG);
                     }
                     struct MsgFrame* msgFrame;
 
@@ -351,7 +351,7 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
         }
         case VEC_DATASTORAGE:
         {
-#ifdef TD1200
+#ifdef SUP1200
             if ((iframe->if_Context.ec_DSISR & 0x40000000) &&
                 KMapIdentity(iframe->if_Context.ec_DAR, iframe->if_Context.ec_UPC.ec_SRR0 >> 2))
             {
@@ -466,7 +466,7 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
         }
         case VEC_INSTSTORAGE:
         {
-#ifdef TD1200
+#ifdef SUP1200
             if ((iframe->if_Context.ec_SRR1 & 0x40000000) &&
                 KMapIdentity(iframe->if_Context.ec_UPC.ec_SRR0, iframe->if_Context.ec_UPC.ec_SRR0 >> 12))
             {
@@ -1125,7 +1125,7 @@ PPCKERNEL struct MsgFrame* KCreateMsgFramePPC(__reg("r3") struct PrivatePPCBase*
 
 		case DEVICE_MPC8343E:
         case DEVICE_MPC8314E:
-        case DEVICE_TD1200:
+        case DEVICE_SUP1200:
 		{
 			struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
 			msgFrame = *((ULONG*)(myFIFO->kf_MIOFT));
@@ -1175,7 +1175,7 @@ PPCKERNEL struct MsgFrame* KGetMsgFramePPC(__reg("r3") struct PrivatePPCBase* Po
 
 		case DEVICE_MPC8343E:
         case DEVICE_MPC8314E:
-        case DEVICE_TD1200:
+        case DEVICE_SUP1200:
 		{
 			struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
 			if (myFIFO->kf_MIIPH != myFIFO->kf_MIIPT)
@@ -1224,12 +1224,12 @@ PPCKERNEL VOID KSendMsgFramePPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, 
 			break;
 		}
 
-		case DEVICE_TD1200:
+		case DEVICE_SUP1200:
 		{
             struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
 			*((ULONG*)(myFIFO->kf_MIOPH)) = (ULONG)msgFrame;
 			myFIFO->kf_MIOPH = (myFIFO->kf_MIOPH + 4) & 0xffff3fff;
-			writememLongPPC(TD1200_CSR_BASE, TD1200_DOORBELL_SET, TD1200_DB_MSG);
+			writememLongPPC(SUP1200_CSR_BASE, SUP1200_DOORBELL_SET, SUP1200_DB_MSG);
             break;
 		}
 		case DEVICE_MPC8343E:
@@ -1280,7 +1280,7 @@ PPCKERNEL VOID KFreeMsgFramePPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, 
 
 		case DEVICE_MPC8343E:
         case DEVICE_MPC8314E:
-        case DEVICE_TD1200:
+        case DEVICE_SUP1200:
 		{
 			struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
 			*((ULONG*)(myFIFO->kf_MIIFH)) = (ULONG)msgFrame;

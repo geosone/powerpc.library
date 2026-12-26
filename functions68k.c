@@ -20,7 +20,7 @@
 
 #include <proto/exec.h>
 #include <proto/powerpc.h>
-#ifndef TD1200
+#ifndef SUP1200
 #include <proto/prometheus.h>
 #endif
 #include <exec/execbase.h>
@@ -264,7 +264,7 @@ LIBFUNC68K LONG myCRunPPC(__reg("a6") struct PrivatePPCBase* PowerPCBase, __reg(
         }
         ULONG appendix = (ULONG)&destName[pointer];
         *((ULONG*)(appendix)) = ID_PPC;
-#ifdef TD1200
+#ifdef SUP1200
         //WarpOS documentation: the mirror task of a shell process also gets the process number
         if ((comLineInt) && (thisProc->pr_TaskNum > 0))
         {
@@ -802,9 +802,9 @@ LIBFUNC68K void myCausePPCInterrupt(__reg("a6") struct PrivatePPCBase* PowerPCBa
             writememL(PowerPCBase->pp_BridgeMsgs, PMEP_MGIM0, -1);
             break;
         }
-        case DEVICE_TD1200:
+        case DEVICE_SUP1200:
         {
-            writememL(TD1200_CSR_BASE, TD1200_DOORBELL_SET, TD1200_DB_CAUSE);
+            writememL(SUP1200_CSR_BASE, SUP1200_DOORBELL_SET, SUP1200_DB_CAUSE);
             break;
         }
         case DEVICE_MPC8343E:

@@ -45,7 +45,7 @@ _ExcCommon:
         mtsprg1 r0
 
         mfmsr   r0
-.ifdef TD1200
+.ifdef SUP1200
         ori     r0,r0,(PSL_IR|PSL_DR|PSL_FP|PSL_IP)        #vectors stay in the block at FFF00000
 .else
         ori     r0,r0,(PSL_IR|PSL_DR|PSL_FP)
@@ -60,7 +60,7 @@ _ExcCommon:
         stw     r0,104(r1)
         stw     r4,108(r1)
 
-.ifdef TD1200
+.ifdef SUP1200
         stw     r3,112(r1)                                 #zero page at FFF00000: needs a base register
         lis     r3,-16
         lwz     r4,0x24(r3)
@@ -79,7 +79,7 @@ _ExcCommon:
         mr.     r4,r4
         bne     .NoIdl
 
-.ifdef TD1200
+.ifdef SUP1200
         lwz     r3,PPCMEMHEADER(r3)
 .else
         lwz     r3,PPCMEMHEADER(r0)
@@ -92,7 +92,7 @@ _ExcCommon:
         b       .DoExc
 
 .NoIdl:
-.ifdef TD1200
+.ifdef SUP1200
         lwz     r3,112(r1)                                 #original r3 back
 .endif
         lwz     r4,PPCTASK_CONTEXMEM(r4)                   #iFrame
@@ -106,7 +106,7 @@ _ExcCommon:
 .DoExc: mflr    r0
         stw     r0,IF_CONTEXT(r3)
         bl      _StoreFrame                  #r0, r3 and r4 are skipped in this routine and were saved above
-.ifdef TD1200
+.ifdef SUP1200
 
         lis     r3,-16
 
@@ -116,7 +116,7 @@ _ExcCommon:
         lwz     r3,POWERPCBASE(r0)                      #Loads PowerPCBase
 .endif
         bl      _Exception_Entry
-.ifdef TD1200
+.ifdef SUP1200
 
         lis     r31,-16
 
@@ -128,7 +128,7 @@ _ExcCommon:
         lwz     r31,POWERPCBASE_THISPPCTASK(r31)
         mr.     r31,r31
         bne     .NI2                                       #trash everything, is idle task.
-.ifdef TD1200
+.ifdef SUP1200
 
         lis     r31,-16
 
