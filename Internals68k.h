@@ -71,6 +71,12 @@ void              SendMsgFrame  (struct PrivatePPCBase* PowerPCBase, struct MsgF
 void              FreeMsgFrame  (struct PrivatePPCBase* PowerPCBase, struct MsgFrame* msgFrame);
 struct MsgFrame*  GetMsgFrame   (struct PrivatePPCBase* PowerPCBase);
 
+#ifdef TD1200
+struct PciDevice;
+struct PciBase;
+typedef struct PCIBoard PCIBoard;
+struct InitData *SetupTD1200  (struct InternalConsts* myConsts, ULONG initPointer);
+#endif
 struct InitData *SetupPKiller (struct InternalConsts* myConsts, ULONG devfuncnum, struct PciDevice* ppcdevice, PCIBoard* pppcdevice, ULONG initPointer);
 struct InitData *SetupKiller  (struct InternalConsts* myConsts, ULONG devfuncnum, struct PciDevice* ppcdevice, PCIBoard* pppcdevice, ULONG initPointer);
 struct InitData *SetupHarrier (struct InternalConsts* myConsts, ULONG devfuncnum, struct PciDevice* ppcdevice, PCIBoard* pppcdevice, ULONG initPointer);

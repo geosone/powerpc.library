@@ -45,7 +45,11 @@ _ExcCommon:
         mtsprg1 r0
 
         mfmsr   r0
+.ifdef TD1200
+        ori     r0,r0,(PSL_IR|PSL_DR|PSL_FP|PSL_IP)        #vectors stay in the block at FFF00000
+.else
         ori     r0,r0,(PSL_IR|PSL_DR|PSL_FP)
+.endif
         mtmsr   r0			                               #Reenable MMU
         sync                                               #Also reenable FPU
         isync
@@ -56,16 +60,30 @@ _ExcCommon:
         stw     r0,104(r1)
         stw     r4,108(r1)
 
+.ifdef TD1200
+        stw     r3,112(r1)                                 #zero page at FFF00000: needs a base register
+        lis     r3,-16
+        lwz     r4,0x24(r3)
+        addi    r4,r4,1
+        stw     r4,0x24(r3)
+
+        lwz     r4,POWERPCBASE(r3)
+.else
         lwz     r4,0x24(r0)
         addi    r4,r4,1
         stw     r4,0x24(r0)
 
         lwz     r4,POWERPCBASE(r0)
+.endif
         lwz     r4,POWERPCBASE_THISPPCTASK(r4)
         mr.     r4,r4
         bne     .NoIdl
 
+.ifdef TD1200
+        lwz     r3,PPCMEMHEADER(r3)
+.else
         lwz     r3,PPCMEMHEADER(r0)
+.endif
         subi    r4,r3,0x2000
         subi    r3,r4,0x5000
         subi    r3,r3,0x5000                               #coming from idle, just dump everything.
@@ -73,7 +91,11 @@ _ExcCommon:
         mr      r4,r3
         b       .DoExc
 
-.NoIdl: lwz     r4,PPCTASK_CONTEXMEM(r4)                   #iFrame
+.NoIdl:
+.ifdef TD1200
+        lwz     r3,112(r1)                                 #original r3 back
+.endif
+        lwz     r4,PPCTASK_CONTEXMEM(r4)                   #iFrame
         lwz     r0,108(r1)
         stw     r0,IF_CONTEXT_GPR+GPR4(r4)                 #GPR[4]
         stw     r3,IF_CONTEXT_GPR+GPR3(r4)                 #GPR[3]
@@ -84,16 +106,37 @@ _ExcCommon:
 .DoExc: mflr    r0
         stw     r0,IF_CONTEXT(r3)
         bl      _StoreFrame                  #r0, r3 and r4 are skipped in this routine and were saved above
+.ifdef TD1200
+
+        lis     r3,-16
+
+        lwz     r3,POWERPCBASE(r3)
+.else
 
         lwz     r3,POWERPCBASE(r0)                      #Loads PowerPCBase
+.endif
         bl      _Exception_Entry
+.ifdef TD1200
+
+        lis     r31,-16
+
+        lwz     r31,POWERPCBASE(r31)
+.else
 
         lwz     r31,POWERPCBASE(r0)
+.endif
         lwz     r31,POWERPCBASE_THISPPCTASK(r31)
         mr.     r31,r31
         bne     .NI2                                       #trash everything, is idle task.
+.ifdef TD1200
+
+        lis     r31,-16
+
+        lwz     r31,PPCMEMHEADER(r31)
+.else
 
         lwz     r31,PPCMEMHEADER(r0)
+.endif
         subi    r31,r31,0x7000
         subi    r31,r31,0x5000                             #go to idle, don't care about registers
         b       .Idle

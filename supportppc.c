@@ -939,7 +939,7 @@ PPCFUNCTION VOID StartTask(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg
 
 PPCFUNCTION VOID EndTask(VOID)
 {
-    struct PPCZeroPage *myZP = 0;
+    struct PPCZeroPage *myZP = PPC_ZEROPAGE;
     ULONG key = mySuper(NULL);             //Super does not use PowerPCBase
     struct PrivatePPCBase* PowerPCBase = (struct PrivatePPCBase*)myZP->zp_PowerPCBase;
     myUser(PowerPCBase, key);

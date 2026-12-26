@@ -20,15 +20,21 @@
 
 #include <stdarg.h>
 
+#ifndef TD1200
 #include <libraries/mediatorpci.h>
+#endif
 
 #include <proto/exec.h>
 #include <proto/intuition.h>
 #include <proto/dos.h>
 #include <proto/utility.h>
+#ifndef TD1200
 #include <proto/mediatorpci.h>
+#endif
 #include <proto/expansion.h>
+#ifndef TD1200
 #include <proto/prometheus.h>
+#endif
 
 #include <exec/resident.h>
 #include <exec/libraries.h>
@@ -333,6 +339,7 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
 
     myConsts->ic_ExpansionBase = ExpansionBase;
 
+#ifndef TD1200
     if ((FindConfigDev(NULL, VENDOR_ELBOX, MEDIATOR_MKII)) || (FindConfigDev(NULL, VENDOR_ELBOX, MEDIATOR_MKIII)))
     {
         if (!(cd = FindConfigDev(NULL, VENDOR_ELBOX, MEDIATOR_LOGIC)))
@@ -650,6 +657,25 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
         pcimemDMAnode = 0;
     }
 
+#else
+    /* TD1200: the PowerPC sits on the accelerator itself, not behind a PCI
+       bridge, so no PCI library is needed to reach it. */
+    myConsts->ic_PciBase   = NULL;
+    myConsts->ic_pciType   = 0;
+    myConsts->ic_gfxType   = 0;
+    myConsts->ic_gfxSubType = 0;
+    myConsts->ic_gfxMem    = 0;
+    myConsts->ic_gfxSize   = 0;
+    myConsts->ic_gfxConfig = 0;
+    myConsts->ic_startBAT  = 0;
+    myConsts->ic_sizeBAT   = 0;
+    offset        = 0;
+    devfuncnum    = 0;
+    pcimemDMAnode = 0;
+    deviceID      = DEVICE_TD1200;
+    myConsts->ic_deviceID = deviceID;
+#endif
+
     getENVs(myConsts);
 
     initPointer   = (*((ULONG*)(seglist << 2)) << 2);                   //setup
@@ -658,6 +684,7 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
 
     switch (deviceID)
     {
+#ifndef TD1200
         case DEVICE_HARRIER:
         {
             cardData = SetupHarrier(myConsts, devfuncnum, ppcdevice, pppcdevice, initPointer);
@@ -676,6 +703,13 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
             break;
         }
 
+#else
+        case DEVICE_TD1200:
+        {
+            cardData = SetupTD1200(myConsts, initPointer);
+            break;
+        }
+#endif
         default:
         {
             D(("Error in device ID. Detected %08lx which is not supported\n", deviceID));
@@ -768,8 +802,12 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
 
     writememL(memAddress, 0, 0);
 
+#ifdef TD1200
+    myZeroPage = PPC_ZEROPAGE;                          //block at FFF00000, not the memory base
+#else
     myZeroPage = (struct PPCZeroPage*)cardData->id_MemBase;
-    myConsts->ic_MemBase = (ULONG)myZeroPage;
+#endif
+    myConsts->ic_MemBase = cardData->id_MemBase;
 
     nameSpace = AllocVec(16L, MEMF_PUBLIC|MEMF_CLEAR|MEMF_REVERSE);
 
@@ -781,19 +819,24 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
 
     CopyMemQuick("ppc memory", nameSpace, 16L);
 
-    myPPCMemHeader = (struct MemHeader*)((ULONG)myZeroPage + MEM_GAP);
+    myPPCMemHeader = (struct MemHeader*)(cardData->id_MemBase + MEM_GAP);
 
     D(("Accessible PPC memory set up with header at %08lx\n", myPPCMemHeader));
 
     if ((deviceID == DEVICE_MPC8343E) || (deviceID == DEVICE_MPC8314E))
     {
-        myPPCMemHeader->mh_Upper = (APTR)((ULONG)myZeroPage + (cardData->id_MemSize));
+        myPPCMemHeader->mh_Upper = (APTR)(cardData->id_MemBase + (cardData->id_MemSize));
         bytesFree = (cardData->id_MemSize - MEM_GAP - sizeof(struct MemHeader));
     }
     else
     {
-        myPPCMemHeader->mh_Upper = (APTR)((ULONG)myZeroPage + (cardData->id_MemSize) - (myZeroPage->zp_PageTableSize));
+        myPPCMemHeader->mh_Upper = (APTR)(cardData->id_MemBase + (cardData->id_MemSize) - (myZeroPage->zp_PageTableSize));
         bytesFree = (cardData->id_MemSize - myZeroPage->zp_PageTableSize - MEM_GAP - sizeof(struct MemHeader));
+#ifdef TD1200
+        //page table at top - 2 * table size; what lies above it (gap, block) is not free memory
+        myPPCMemHeader->mh_Upper = (APTR)((ULONG)myPPCMemHeader->mh_Upper - myZeroPage->zp_PageTableSize);
+        bytesFree -= myZeroPage->zp_PageTableSize;
+#endif
     }
 
     myPPCMemHeader->mh_Node.ln_Type = NT_MEMORY;
@@ -860,12 +903,12 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
     myBase->pp_MirrorList.mlh_Head     = (struct MinNode*)&myBase->pp_MirrorList.mlh_Tail;
     myBase->pp_MirrorList.mlh_TailPred = (struct MinNode*)&myBase->pp_MirrorList.mlh_Head;
     myBase->pp_UtilityBase             = UtilityBase;
-    myBase->pp_PPCMemBase              = (ULONG)myZeroPage;
+    myBase->pp_PPCMemBase              = myConsts->ic_MemBase;
 
     myZeroPage->zp_SysBase      = SysBase;
     myZeroPage->zp_PPCMemHeader = myPPCMemHeader;
     myZeroPage->zp_PowerPCBase  = PowerPCBase;
-    myZeroPage->zp_PPCMemBase   = (ULONG)myZeroPage;
+    myZeroPage->zp_PPCMemBase   = myConsts->ic_MemBase;
 
     struct Library* WarpBase = MakeLibrary(&WarpVectors[0], &WarpInitData[0], 0 ,124, 0);
 
@@ -880,7 +923,11 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
 
     AddLibrary(WarpBase);
 
+    #ifdef TD1200
+    CopyMem((APTR)(kernelPointer + 4), (APTR)(PPC_LOW_BASE + OFFSET_KERNEL), *((ULONG*)(kernelPointer - 4)));
+#else
     CopyMem((APTR)(kernelPointer + 4), (APTR)(cardData->id_MemBase + OFFSET_KERNEL), *((ULONG*)(kernelPointer - 4)));
+#endif
 
     CacheClearU();
 
@@ -894,6 +941,7 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
     myInt->is_Node.ln_Type = NT_INTERRUPT;
 
 
+#ifndef TD1200
     if (myConsts->ic_pciType == VENDOR_ELBOX)
     {
         AddInterrupt(ppcdevice, myInt);
@@ -905,6 +953,12 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
         Prm_SetBoardAttrsTags(pppcdevice, PRM_BoardOwner,
                              (ULONG)PowerPCBase, TAG_END);
     }
+
+#else
+    /* TD1200: interrupt source for PowerPC requests still to be defined;
+       INT2 as in the Phase5-compatible mode is the working assumption. */
+    AddIntServer(INTB_PORTS, myInt);
+#endif
 
     D(("Gort 68K interrupt now running at %08lx\n", myInt));
 
@@ -1242,6 +1296,7 @@ void getENVs(struct InternalConsts* myConsts)
 *
 *********************************************************************************************/
 
+#ifndef TD1200
 void WriteConfigLong(struct InternalConsts* myConsts, ULONG devfuncnum, UBYTE offset, ULONG value)
 {
     if (myConsts->ic_pciType == VENDOR_ELBOX)
@@ -2135,6 +2190,62 @@ struct InitData* SetupMPC107(struct InternalConsts* myConsts, ULONG devfuncnum,
 
     return mpc107Data;
 }
+
+#else
+/********************************************************************************************
+*
+*	Set-up of the TD1200 (SpeedUP PPC 1200). Not implemented yet.
+*
+*********************************************************************************************/
+
+struct InitData* SetupTD1200(struct InternalConsts* myConsts, ULONG initPointer)
+{
+    struct ExecBase* SysBase = myConsts->ic_SysBase;
+    struct InitData* tdData;
+    ULONG segSize;
+    ULONG kareaBase = TD1200_RAM_TOP - TD1200_KAREA_SIZE;
+
+    D(("Setting up TD1200: kernel area at %08lx, block at %08lx\n", kareaBase, PPC_LOW_BASE));
+
+    //The kernel area must not belong to exec: the card firmware has to leave it out.
+    if (TypeOfMem((APTR)kareaBase) || TypeOfMem((APTR)(TD1200_RAM_TOP - 4)))
+    {
+        PrintCrtErr(myConsts, "TD1200 kernel area is in the system memory list");
+        return NULL;
+    }
+
+    writememL(TD1200_CSR_BASE, TD1200_PPC_RUN, 0);          //hold the PowerPC in reset
+
+    //Set-up code to block + 0x13000 (the kernel itself goes to block + 0x3000 later),
+    //reset vector (block + 0x100) branches there.
+    tdData  = (struct InitData*)(PPC_LOW_BASE + OFFSET_ZEROPAGE + OFFSET_KERNEL);
+    segSize = *((ULONG*)(initPointer - 4));
+    CopyMemQuick((APTR)(initPointer + 4), (APTR)tdData, segSize);
+
+    tdData->id_Status        = 0xabcdabcd;
+    tdData->id_MemBase       = kareaBase;
+    tdData->id_MemSize       = TD1200_KAREA_SIZE;
+    tdData->id_GfxMemBase    = 0;
+    tdData->id_GfxMemSize    = 0;
+    tdData->id_GfxType       = 0;
+    tdData->id_GfxSubType    = 0;
+    tdData->id_GfxConfigBase = 0;
+    tdData->id_Environment1  = myConsts->ic_env1;
+    tdData->id_Environment2  = myConsts->ic_env2;
+    tdData->id_Environment3  = myConsts->ic_env3;
+    tdData->id_DeviceID      = myConsts->ic_deviceID;
+    tdData->id_ConfigBase    = TD1200_CSR_BASE;
+    tdData->id_StartBat      = myConsts->ic_startBAT;
+    tdData->id_SizeBat       = myConsts->ic_sizeBAT;
+
+    writememL(PPC_LOW_BASE, VEC_SYSTEMRESET, OPCODE_FBRANCH + OFFSET_ZEROPAGE + OFFSET_KERNEL - VEC_SYSTEMRESET);
+    CacheClearU();
+
+    writememL(TD1200_CSR_BASE, TD1200_PPC_RUN, 1);          //release the PowerPC
+
+    return tdData;
+}
+#endif
 
 /********************************************************************************************
 *

@@ -192,6 +192,22 @@
 #define BUSMASTER_ENABLE        1<<2
 #define MEMORYSPACE_ENABLE      1<<1
 
+#define DEVICE_TD1200           0x1200      //SpeedUP PPC 1200: not a PCI device, internal ID only
+//SpeedUP PPC 1200 own register page (project docs/abi.md), 32 bit big endian
+#define TD1200_CSR_BASE         0xD0000000
+#define TD1200_PPC_RUN          0x10        //68k only: 1 = release the PowerPC from reset
+#define TD1200_DOORBELL_SET     0x18        //write 1 bits: set in the pending word of the other CPU
+#define TD1200_DOORBELL_ACK     0x1C        //write 1 bits: clear in the own pending word
+#define TD1200_PENDING_68K      0x20
+#define TD1200_PENDING_PPC      0x24
+//Kernel area: the top of the card RAM, kept out of the exec memory list by the card firmware and
+//not cached on the 68k side. Its last 512 KiB are the block both processors see at FFF00000.
+#define TD1200_RAM_TOP          0xC0000000
+#define TD1200_KAREA_SIZE       0x04000000
+#define TD1200_PT_SIZE          0x00100000      //page table, aligned to its size, ends one table size below the top
+#define TD1200_BLOCK_SIZE       0x00080000
+#define TD1200_DB_MSG           0x00000001  //a message frame was posted
+#define TD1200_DB_CAUSE         0x00000002  //CausePPCInterrupt
 #define DEVICE_MPC107           0x0004
 #define VENDOR_MOTOROLA         0x1057
 #define DEVICE_HARRIER          0x480B
@@ -302,7 +318,26 @@
 #define	   PSL_RI	  0x00000002  /* ..6. recoverable interrupt */
 #define	   PSL_LE	  0x00000001  /* ..6. endian mode (1 == le) */
 
-#define MACHINESTATE_DEFAULT    PSL_IR|PSL_DR|PSL_FP|PSL_PR|PSL_EE|PSL_ME
+#ifdef TD1200
+//One address map for 68k and PowerPC (as on a Phase5 card): address 0 is Amiga memory, so the
+//zero page, the exception vectors and the kernel code live in the block at FFF00000 and the
+//high exception prefix stays set.
+#define PPC_LOW_BASE            0xFFF00000
+#define PSL_PREFIX              PSL_IP
+#else
+#define PPC_LOW_BASE            0
+#define PSL_PREFIX              0
+#endif
+#define PPC_ZEROPAGE            ((struct PPCZeroPage*)PPC_LOW_BASE)
+//Memory the kernel reads through to push the data cache out. Upstream reads from address 0
+//(its own memory); with one address map that is Amiga memory and not mapped, so the
+//permanently mapped kernel area is used instead.
+#ifdef TD1200
+#define CACHE_FLUSH_BASE        (TD1200_RAM_TOP - TD1200_KAREA_SIZE + MEM_GAP)
+#else
+#define CACHE_FLUSH_BASE        0
+#endif
+#define MACHINESTATE_DEFAULT    PSL_IR|PSL_DR|PSL_FP|PSL_PR|PSL_EE|PSL_ME|PSL_PREFIX
 
 // general BAT defines for bit settings to compose BAT regs
 // represent all the different block lengths

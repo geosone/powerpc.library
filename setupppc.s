@@ -60,7 +60,12 @@
 
         bl   _setupPPC
 
+.ifdef TD1200
+        lis     r1,-16          #zero page at FFF00000
+        lwz     r1,8(r1)
+.else
         lwz     r1,8(r0)
+.endif
         subi    r1,r1,0x20
         rfi
 

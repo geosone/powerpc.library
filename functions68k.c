@@ -20,7 +20,9 @@
 
 #include <proto/exec.h>
 #include <proto/powerpc.h>
+#ifndef TD1200
 #include <proto/prometheus.h>
+#endif
 #include <exec/execbase.h>
 #include <dos/dos.h>
 #include <dos/dosextens.h>
@@ -33,7 +35,7 @@
 
 #include "constants.h"
 #include "libstructs.h"
-#include "internals68k.h"
+#include "Internals68k.h"
 
 extern APTR OldRemTask;
 extern struct ExecBase* mySysBase;
@@ -777,6 +779,11 @@ LIBFUNC68K void myCausePPCInterrupt(__reg("a6") struct PrivatePPCBase* PowerPCBa
         case DEVICE_HARRIER:
         {
             writememL(PowerPCBase->pp_BridgeMsgs, PMEP_MGIM0, -1);
+            break;
+        }
+        case DEVICE_TD1200:
+        {
+            writememL(TD1200_CSR_BASE, TD1200_DOORBELL_SET, TD1200_DB_CAUSE);
             break;
         }
         case DEVICE_MPC8343E:

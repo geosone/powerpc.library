@@ -26,6 +26,87 @@
 #include "Internalsppc.h"
 #pragma pack(pop)
 
+#ifdef TD1200
+/********************************************************************************************
+*
+*    TD1200: enters an identity page table entry for an address that has none yet.
+*    Card RAM is mapped cached, everything else (chip RAM, custom chips, PCI, registers)
+*    cache inhibited and guarded. Page 0 and the last page are never mapped.
+*    Entries of the kernel area are never replaced.
+*
+*********************************************************************************************/
+
+PPCKERNEL BOOL KMapIdentity(__reg("r3") ULONG addr, __reg("r4") ULONG seed)
+{
+    ULONG sr, sdr, vsid, hash, mask, org, pteg, uPTE, lPTE, wimg, n, pass;
+    ULONG* slot;
+
+    addr &= 0xfffff000;
+    if ((addr == 0) || (addr == 0xfffff000))
+    {
+        return FALSE;
+    }
+    if ((addr >= 0x40000000) && (addr < TD1200_RAM_TOP))
+    {
+        wimg = PTE_COPYBACK;
+    }
+    else
+    {
+        wimg = PTE_CACHE_INHIBITED | PTE_GUARDED;
+    }
+    sr   = getSRIn(addr);
+    sdr  = getSDR1();
+    vsid = sr & 0x00ffffff;
+    org  = sdr & 0xffff0000;
+    mask = sdr & 0x1ff;
+    uPTE = PTE_VALID | (vsid << 7) | ((addr >> 22) & 0x3f);
+    lPTE = addr | (wimg << 3) | PTE_REFERENCED | PTE_CHANGED | PP_USER_RW;
+    hash = (vsid & 0x7ffff) ^ ((addr >> 12) & 0xffff);
+
+    for (pass = 0; pass < 2; pass++)
+    {
+        pteg = org | (((hash >> 10) & mask) << 16) | ((hash & 0x3ff) << 6);
+        slot = (ULONG*)pteg;
+        for (n = 0; n < 8; n++)
+        {
+            if (!(slot[0] & PTE_VALID))
+            {
+                slot[1] = lPTE;
+                slot[0] = uPTE;
+                return TRUE;
+            }
+            slot += 2;
+        }
+        hash  = ~hash;
+        uPTE |= PTE_HASHID;
+    }
+
+    //Both groups full: replace an entry of the first group that is not kernel memory.
+    hash  = ~hash;
+    uPTE &= ~PTE_HASHID;
+    pteg  = org | (((hash >> 10) & mask) << 16) | ((hash & 0x3ff) << 6);
+    for (n = 0; n < 8; n++)
+    {
+        slot = (ULONG*)(pteg + (((seed + n) & 7) << 3));
+        if ((slot[1] < (TD1200_RAM_TOP - TD1200_KAREA_SIZE)) || (slot[1] >= TD1200_RAM_TOP))
+        {
+            ULONG ea = 0;
+            slot[0] = 0;
+            slot[1] = lPTE;
+            slot[0] = uPTE;
+            for (int m = 64; m > 0; m--)        //drop all translations the processor still holds
+            {
+                tlbIe(ea);
+                ea += 0x1000;
+            }
+            tlbSync();
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+#endif
+
 /********************************************************************************************
 *
 *	Entry point after kernel.s. This directs to the correct exception code.
@@ -44,10 +125,19 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
        PowerPCBase->pp_L2State = getL2State();
     }
 
-    ULONG ExceptionVector = iframe->if_Context.ec_ExcID - (PPC_VECLEN * OPCODE_LEN);
+    ULONG ExceptionVector = iframe->if_Context.ec_ExcID - (PPC_VECLEN * OPCODE_LEN) - PPC_LOW_BASE;   //vector number without the base
     iframe->if_ExcNum = ExceptionVector >> 8;
     iframe->if_Context.ec_ExcID = 1 << iframe->if_ExcNum;
 
+#if defined(TD1200) && defined(DEBUG)
+    //Test builds: trace every exception except timer and interrupt to the emulator's trace word.
+    if ((ExceptionVector != VEC_DECREMENTER) && (ExceptionVector != VEC_EXTERNAL))
+    {
+        writememLongPPC(TD1200_CSR_BASE, 0x1f0, ExceptionVector);
+        writememLongPPC(TD1200_CSR_BASE, 0x1f0, iframe->if_Context.ec_UPC.ec_SRR0);
+        writememLongPPC(TD1200_CSR_BASE, 0x1f0, iframe->if_Context.ec_DAR);
+    }
+#endif
     switch (ExceptionVector)
     {
         case VEC_EXTERNAL:
@@ -79,6 +169,27 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
                     break;
 		        }
 
+		        case DEVICE_TD1200:
+		        {
+                    ULONG pending = readmemLongPPC(TD1200_CSR_BASE, TD1200_PENDING_PPC);
+                    if (pending & TD1200_DB_CAUSE)
+                    {
+                        writememLongPPC(TD1200_CSR_BASE, TD1200_DOORBELL_ACK, TD1200_DB_CAUSE);
+                        CommonExcHandler(PowerPCBase, iframe, (struct List*)&PowerPCBase->pp_ExcInterrupt);
+                    }
+                    //acknowledge first: a frame posted while draining sets the bit again
+                    if (pending & TD1200_DB_MSG)
+                    {
+                        writememLongPPC(TD1200_CSR_BASE, TD1200_DOORBELL_ACK, TD1200_DB_MSG);
+                    }
+                    struct MsgFrame* msgFrame;
+
+                    while (msgFrame = KGetMsgFramePPC(PowerPCBase))
+                    {
+                        AddTailPPC((struct List*)&PowerPCBase->pp_MsgQueue, (struct Node*)msgFrame);
+                    }
+                    break;
+		        }
 		        case DEVICE_MPC8343E:
                 case DEVICE_MPC8314E:
 		        {
@@ -240,6 +351,13 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
         }
         case VEC_DATASTORAGE:
         {
+#ifdef TD1200
+            if ((iframe->if_Context.ec_DSISR & 0x40000000) &&
+                KMapIdentity(iframe->if_Context.ec_DAR, iframe->if_Context.ec_UPC.ec_SRR0 >> 2))
+            {
+                break;                              //no entry yet: entered, repeat the access
+            }
+#endif
             if (PowerPCBase->pp_EnDAccessExc)  //not standard WOS behaviour
             {
                 CommonExcHandler(PowerPCBase, iframe, (struct List*)&PowerPCBase->pp_ExcDAccess);
@@ -348,6 +466,13 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
         }
         case VEC_INSTSTORAGE:
         {
+#ifdef TD1200
+            if ((iframe->if_Context.ec_SRR1 & 0x40000000) &&
+                KMapIdentity(iframe->if_Context.ec_UPC.ec_SRR0, iframe->if_Context.ec_UPC.ec_SRR0 >> 12))
+            {
+                break;
+            }
+#endif
             CommonExcHandler(PowerPCBase, iframe, (struct List*)&PowerPCBase->pp_ExcIAccess);
             break;
         }
@@ -1000,6 +1125,7 @@ PPCKERNEL struct MsgFrame* KCreateMsgFramePPC(__reg("r3") struct PrivatePPCBase*
 
 		case DEVICE_MPC8343E:
         case DEVICE_MPC8314E:
+        case DEVICE_TD1200:
 		{
 			struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
 			msgFrame = *((ULONG*)(myFIFO->kf_MIOFT));
@@ -1049,6 +1175,7 @@ PPCKERNEL struct MsgFrame* KGetMsgFramePPC(__reg("r3") struct PrivatePPCBase* Po
 
 		case DEVICE_MPC8343E:
         case DEVICE_MPC8314E:
+        case DEVICE_TD1200:
 		{
 			struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
 			if (myFIFO->kf_MIIPH != myFIFO->kf_MIIPT)
@@ -1097,6 +1224,14 @@ PPCKERNEL VOID KSendMsgFramePPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, 
 			break;
 		}
 
+		case DEVICE_TD1200:
+		{
+            struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
+			*((ULONG*)(myFIFO->kf_MIOPH)) = (ULONG)msgFrame;
+			myFIFO->kf_MIOPH = (myFIFO->kf_MIOPH + 4) & 0xffff3fff;
+			writememLongPPC(TD1200_CSR_BASE, TD1200_DOORBELL_SET, TD1200_DB_MSG);
+            break;
+		}
 		case DEVICE_MPC8343E:
         case DEVICE_MPC8314E:
 		{
@@ -1145,6 +1280,7 @@ PPCKERNEL VOID KFreeMsgFramePPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, 
 
 		case DEVICE_MPC8343E:
         case DEVICE_MPC8314E:
+        case DEVICE_TD1200:
 		{
 			struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
 			*((ULONG*)(myFIFO->kf_MIIFH)) = (ULONG)msgFrame;
@@ -1191,7 +1327,7 @@ PPCKERNEL VOID FlushDCache(__reg("r3") struct PrivatePPCBase* PowerPCBase)
     cacheSize = (cacheSize >> 5) + CACHE_L1SIZE;
     //ULONG mem = ((PowerPCBase->pp_PPCMemSize - 0x400000) + PowerPCBase->pp_PPCMemBase);
 
-    ULONG mem = 0;
+    ULONG mem = CACHE_FLUSH_BASE;    //memory read to push the data cache out
 
     ULONG mem2 = mem;
 
@@ -1303,7 +1439,7 @@ PPCKERNEL VOID KSetCache(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("
                 }
                 else
                 {
-                    ULONG mem = 0;
+                    ULONG mem = CACHE_FLUSH_BASE;    //memory read to push the data cache out
                     for (int i = 0; i < CACHE_L1SIZE; i++)
                     {
                         loadWord(mem);
@@ -1362,7 +1498,7 @@ PPCKERNEL VOID KSetCache(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("
                 }
                 else
                 {
-                    ULONG mem = 0;
+                    ULONG mem = CACHE_FLUSH_BASE;    //memory read to push the data cache out
                     for (int i = 0; i < CACHE_L1SIZE; i++)
                     {
                         loadWord(mem);

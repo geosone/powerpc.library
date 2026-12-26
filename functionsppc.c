@@ -2379,6 +2379,11 @@ PPCFUNCTION VOID myGetInfo(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg
                 {
                     switch (PowerPCBase->pp_DeviceID)
                     {
+                        case DEVICE_TD1200:
+                        {
+                            myTagItem->ti_Data = CPUF_G3;
+                            break;
+                        }
                         case DEVICE_MPC8343E:
                         case DEVICE_MPC8314E:
                         {

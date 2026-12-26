@@ -24,7 +24,7 @@
 #include <powerpc/semaphoresPPC.h>
 #include "libstructs.h"
 #include "constants.h"
-#include "internalsppc.h"
+#include "Internalsppc.h"
 #pragma pack(pop)
 
 /********************************************************************************************
@@ -99,7 +99,7 @@ PPCSETUP BOOL setupTBL(__reg("r3") ULONG startEffAddr, __reg("r4") ULONG endEffA
 PPCSETUP void setupPT(void)
 {
     ULONG ptLoc;
-    struct PPCZeroPage *myZP = 0;
+    struct PPCZeroPage *myZP = PPC_ZEROPAGE;
 
     ULONG memSize = myZP->zp_MemSize;
     ULONG ptSize  = myZP->zp_PageTableSize;
@@ -109,6 +109,20 @@ PPCSETUP void setupPT(void)
         ptSize = 0x10000;
     }
 
+#ifdef TD1200
+    ptLoc = TD1200_RAM_TOP - (2 * ptSize);
+    setSDR1(ptLoc | ((ptSize >> 16) - 1));
+    for (int i = 0; i < (ptSize >> 2); i++)
+    {
+        *((ULONG*)(ptLoc)) = 0;
+        ptLoc += 4;
+    }
+    for (int i = 0; i < 16; i++)
+    {
+        setSRIn(0x20000000 + i, i << 28);
+    }
+    return;
+#endif
     ULONG myPVR = getPVR();
 
     if (((myPVR >> 16) == ID_MPC834X) || ((myPVR >> 16) == ID_MPC831X))
@@ -164,7 +178,7 @@ PPCSETUP void mmuSetup(__reg("r3") struct InitData* initData)
 {
     ULONG leadZeros, ibatl, ibatu, dbatl, dbatu, batSize;
     ULONG startEffAddr, endEffAddr, physAddr, WIMG, ppKey;
-    struct PPCZeroPage *myZP = 0;
+    struct PPCZeroPage *myZP = PPC_ZEROPAGE;
     ULONG PTSizeShift        = (ULONG)(myZP->zp_MemSize);
     ULONG shiftVal           = 23;
 
@@ -179,6 +193,46 @@ PPCSETUP void mmuSetup(__reg("r3") struct InitData* initData)
 
     myZP->zp_PageTableSize = (1 << PTSizeShift);
 
+#ifdef TD1200
+    //One address map: everything is mapped identically (effective = physical).
+    //Fixed here: register page, block, message area, kernel area. All other addresses get
+    //their page table entry on first access (KMapIdentity in kernel.c).
+    myZP->zp_PageTableSize = TD1200_PT_SIZE;
+    setupPT();
+
+    if (!(setupTBL(TD1200_CSR_BASE, TD1200_CSR_BASE + 0x10000, TD1200_CSR_BASE,
+                   PTE_CACHE_INHIBITED | PTE_GUARDED, PP_USER_RW)))
+    {
+        initData->id_Status = ERR_PPCMMU;
+        return;
+    }
+    startEffAddr = initData->id_MemBase + OFFSET_SYSMEM;
+    endEffAddr   = TD1200_RAM_TOP - TD1200_BLOCK_SIZE;       //includes the page table itself
+    if (!(setupTBL(startEffAddr, endEffAddr, startEffAddr, PTE_COPYBACK, PP_USER_RW)))
+    {
+        initData->id_Status = ERR_PPCMMU;
+        return;
+    }
+    ibatl = PPC_LOW_BASE | BAT_READ_WRITE;                   //block: zero page, vectors, kernel code
+    ibatu = PPC_LOW_BASE | BAT_BL_512K | BAT_VALID_SUPERVISOR;
+    dbatl = ibatl | BAT_CACHE_INHIBITED;
+    setBAT0(ibatl, ibatu, dbatl, ibatu);
+    mSync();
+    ibatl = (initData->id_MemBase + OFFSET_MESSAGES) | BAT_READ_WRITE;
+    ibatu = (initData->id_MemBase + OFFSET_MESSAGES) | BAT_BL_2M | BAT_VALID_SUPERVISOR | BAT_VALID_USER;
+    dbatl = ibatl | BAT_CACHE_INHIBITED;
+    setBAT2(ibatl, ibatu, dbatl, ibatu);
+    mSync();
+    physAddr = 0;
+    for (int n=64; n>0; n--)
+    {
+        tlbIe(physAddr);
+        physAddr += 0x1000;
+    }
+    tlbSync();
+    setMSR(PSL_IR | PSL_DR | PSL_FP | PSL_PREFIX);
+    return;
+#endif
     setupPT();
 
     switch (initData->id_DeviceID)
@@ -348,7 +402,7 @@ PPCSETUP void mmuSetup(__reg("r3") struct InitData* initData)
 
     tlbSync();
 
-    setMSR(PSL_IR | PSL_DR | PSL_FP);
+    setMSR(PSL_IR | PSL_DR | PSL_FP | PSL_PREFIX);
 
     return;
 }
@@ -382,8 +436,8 @@ PPCSETUP void installExceptions(void)
             case VEC_DLOADTLBMISS:
             case VEC_DSTORETLBMISS :
             {
-                *((UWORD*)(excVector)) = 0x4800;
-                *((UWORD*)(excVector+2)) = ((excVector>>6)& 0xf) + OFFSET_KERNEL - excVector;
+                *((UWORD*)(PPC_LOW_BASE+excVector)) = 0x4800;
+                *((UWORD*)(PPC_LOW_BASE+excVector+2)) = ((excVector>>6)& 0xf) + OFFSET_KERNEL - excVector;
                 break;
             }
             default:
@@ -391,9 +445,11 @@ PPCSETUP void installExceptions(void)
                 int j;
                 for (j=0; j<PPC_VECLEN; j++)
                 {
-                    *((ULONG*)(excVector+(j*4))) = *((ULONG*)(ExcCode+(j*4)));
+                    *((ULONG*)(PPC_LOW_BASE+excVector+(j*4))) = *((ULONG*)(ExcCode+(j*4)));
                 }
-                *((UWORD*)(excVector-2+(j*4))) = 17 + OFFSET_KERNEL - excVector - (PPC_VECLEN<<2);
+                //Last instruction of the stub: branch and link to the common entry (kernel + 0xC).
+                //Written as a whole word: the copied template may carry displacement bits of its own.
+                *((ULONG*)(PPC_LOW_BASE+excVector-4+(j*4))) = 0x48000001 | ((16 + OFFSET_KERNEL - excVector - (PPC_VECLEN<<2)) & 0x03fffffc);
                 break;
             }
         }
@@ -434,6 +490,28 @@ PPCSETUP void setupFIFOs(__reg("r3") struct InitData* initData)
             writememLongPPC(PPC_XCSR_BASE, XCSR_MIOPH, (SIZE_HFIFO * 3));
             break;
         }
+#ifdef TD1200
+        case DEVICE_TD1200:
+        {
+            //one address map: the rings are addressed where they lie in the kernel area
+            memIF    = memBase + FIFO_OFFSET;
+            memIP    = memIF + SIZE_KFIFO;
+            memOF    = memIP + SIZE_KFIFO;
+            memOP    = memOF + SIZE_KFIFO;
+
+            struct killFIFO* baseFIFO = (struct killFIFO*)(memIF + (SIZE_KFIFO *4));
+
+            baseFIFO->kf_MIIFT = memIF + 4;
+            baseFIFO->kf_MIIFH = memIF;
+            baseFIFO->kf_MIIPT = memIP;
+            baseFIFO->kf_MIIPH = memIP;
+            baseFIFO->kf_MIOFH = memOF;
+            baseFIFO->kf_MIOFT = memOF + 4;
+            baseFIFO->kf_MIOPT = memOP;
+            baseFIFO->kf_MIOPH = memOP;
+            break;
+        }
+#endif
         case DEVICE_MPC8343E:
         case DEVICE_MPC8314E:
         {
@@ -788,9 +866,9 @@ PPCSETUP void setupCaches(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg(
 PPCSETUP void setupPPC(__reg("r3") struct InitData* initData)
 {
     
-    ULONG mem = 0;
+    ULONG mem = PPC_LOW_BASE;
     ULONG copySrc = 0;
-    struct PPCZeroPage *myZP = 0;
+    struct PPCZeroPage *myZP = PPC_ZEROPAGE;
 
     if (initData->id_DeviceID == DEVICE_MPC107)
     {
@@ -916,7 +994,11 @@ PPCSETUP void setupPPC(__reg("r3") struct InitData* initData)
 
     ULONG* memx = 0;
 
+#ifdef TD1200
+    ULONG* IdleTask = (ULONG*)(initData->id_MemBase + OFFSET_SYSMEM);
+#else
     ULONG* IdleTask = (ULONG*)OFFSET_SYSMEM;
+#endif
     IdleTask[0] = OPCODE_NOP;
     IdleTask[1] = OPCODE_NOP;
     IdleTask[2] = OPCODE_BBRANCH - 8;
@@ -932,7 +1014,7 @@ PPCSETUP void setupPPC(__reg("r3") struct InitData* initData)
 
     while (myZP->zp_Status != STATUS_INIT)
     {
-        dInval(0);
+        dInval((ULONG)myZP);
     }
     struct PrivatePPCBase* PowerPCBase = (struct PrivatePPCBase*)myZP->zp_PowerPCBase;
 
