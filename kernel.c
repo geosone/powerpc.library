@@ -1237,12 +1237,12 @@ PPCKERNEL VOID KSendMsgFramePPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, 
 
 		case DEVICE_SUP1200:
 		{
-#ifdef SUP1200
-            KSwitchCaches(PowerPCBase, 0);      //the 68k must see everything written so far
-#endif
             struct killFIFO* myFIFO = (struct killFIFO*)((ULONG)(PowerPCBase->pp_PPCMemBase + FIFO_END));
 			*((ULONG*)(myFIFO->kf_MIOPH)) = (ULONG)msgFrame;
 			myFIFO->kf_MIOPH = (myFIFO->kf_MIOPH + 4) & 0xffff3fff;
+#ifdef SUP1200
+            KSwitchCaches(PowerPCBase, 0);      //last step before the doorbell: the 68k must see everything written so far
+#endif
 			writememLongPPC(SUP1200_CSR_BASE, SUP1200_DOORBELL_SET, SUP1200_DB_MSG);
             break;
 		}
@@ -1333,13 +1333,13 @@ PPCKERNEL VOID KFreeMsgFramePPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, 
 
 PPCKERNEL VOID KSwitchCaches(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("r4") ULONG receive)
 {
-#ifdef DEBUG
-    writememLongPPC(SUP1200_CSR_BASE, 0x1f4, receive);      //test build: count the calls
-#endif
     if (PowerPCBase->pp_CacheDisDFlushAll)
     {
         return;
     }
+#ifdef DEBUG
+    writememLongPPC(SUP1200_CSR_BASE, 0x1f4, receive);      //test build: count the flushes actually done
+#endif
 
     ULONG hid0 = getHID0();
 
@@ -1366,7 +1366,7 @@ PPCKERNEL VOID KSwitchCaches(__reg("r3") struct PrivatePPCBase* PowerPCBase, __r
         //second level (write-through): global invalidate with the cache switched off
         ULONG l2cr = getL2CR();
 
-        if (l2cr & L2CR_L2E)
+        if ((l2cr & L2CR_L2E) && (l2cr & L2CR_L2WT))     //only safe while the second level holds no modified data
         {
             setL2CR(l2cr & ~L2CR_L2E);
             setL2CR((l2cr & ~L2CR_L2E) | L2CR_L2I);

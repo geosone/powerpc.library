@@ -716,12 +716,11 @@ PPCSETUP void setupCaches(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg(
 
                 //write-through: the second level never holds the only copy of data,
                 //so a hand-over to the 68k only has to invalidate it (see KSwitchCaches)
-                if (!(getL2CR() & L2CR_L2E))
-                {
-                    setL2CR(L2CR_L2I);
-                    while (getL2CR() & L2CR_L2IP);
-                    setL2CR(L2CR_L2E | L2CR_L2WT);
-                }
+                //(the first level is empty here; if firmware left the second level on, it is restarted)
+                setL2CR(getL2CR() & ~L2CR_L2E);
+                setL2CR(L2CR_L2I);
+                while (getL2CR() & L2CR_L2IP);
+                setL2CR(L2CR_L2E | L2CR_L2WT);
             }
 
             PowerPCBase->pp_CPUSpeed = readmemLongPPC(SUP1200_CSR_BASE, SUP1200_CPU_HZ);
