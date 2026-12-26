@@ -1109,7 +1109,7 @@ FUNC68K ULONG GortInt(__reg("a1") APTR data, __reg("a5") APTR code)
                 flag = 1;
 #ifdef SUP1200
                 //cache hand-over, receiving side: drop what the PowerPC may have changed
-                if (!(PowerPCBase->pp_CacheDisDFlushAll & SUP1200_ENV_NO_HANDOVER) && !(PowerPCBase->pp_Env68k & SUP1200_ENV68K_NO_RECV))
+                if (!(PowerPCBase->pp_Env68k & SUP1200_ENV68K_NO_RECV))
                 {
 #ifdef DEBUG
                     writememL(SUP1200_CSR_BASE, 0x1f4, 1);
@@ -1362,7 +1362,7 @@ void SendMsgFrame(struct PrivatePPCBase* PowerPCBase, struct MsgFrame* msgFrame)
             myFIFO->kf_MIIPH = (myFIFO->kf_MIIPH + 4) & 0xffff3fff;
 #ifdef SUP1200
             //cache hand-over, sending side, last step before the doorbell: the PowerPC must see everything written so far
-            if (!(PowerPCBase->pp_CacheDisDFlushAll & SUP1200_ENV_NO_HANDOVER) && !(PowerPCBase->pp_Env68k & SUP1200_ENV68K_NO_SEND))
+            if (!(PowerPCBase->pp_Env68k & SUP1200_ENV68K_NO_SEND))
             {
 #ifdef DEBUG
                 writememL(SUP1200_CSR_BASE, 0x1f4, 0);

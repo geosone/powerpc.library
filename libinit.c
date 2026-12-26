@@ -918,7 +918,12 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
     myBase->pp_UtilityBase             = UtilityBase;
 #ifdef SUP1200
     myBase->pp_SysBase68k              = SysBase;
+    //the 68k keeps its own copy of the switches: it must not read fields the PowerPC owns
     myBase->pp_Env68k                  = doENV(myConsts, (UBYTE*)"sonnet/SUPCache68k");
+    if ((myConsts->ic_env2 >> 24) & SUP1200_ENV_NO_HANDOVER)
+    {
+        myBase->pp_Env68k |= SUP1200_ENV68K_NO_SEND | SUP1200_ENV68K_NO_RECV;
+    }
 #endif
     myBase->pp_PPCMemBase              = myConsts->ic_MemBase;
 
