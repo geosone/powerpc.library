@@ -12,9 +12,9 @@ PowerPCAmiga
 > card is the WarpOS front end only (`frontend/powerpc_frontend.c`): it opens `ppccore.library` and has the
 > WarpOS library base entered into the library list.
 > Build: `cmake -S . -B build && cmake --build build` (needs `m68k-amigaos-gcc`).
-> The kernel sources in the top directory are the upstream ones with this card's changes up to that day;
-> they are not built from here any more.
-> The rest of this file is the upstream description.
+> The kernel sources that this fork took over from upstream were removed here on 2026-12-28 (they are in
+> the history and, with this card's changes, in `ppccore.library/kernel`); fixes go there.
+> The rest of this file is the upstream description of PowerPCAmiga, kept for reference.
 
 This project is a reimplementation of WarpOS for various PPC PCI cards for
 the Zorro 3 big box Amigas.

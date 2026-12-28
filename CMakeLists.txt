@@ -10,9 +10,7 @@
 #   M68K_BIN     directory with m68k-amigaos-gcc (default /opt/amiga/bin)
 #   PPCLIB_OUT   where powerpc.library goes (default <build directory>/out)
 #
-# The kernel sources in the top directory of this repository are the upstream ones with the changes made
-# for this card up to 2026-12-28; they are no longer built from here - the kernel for the card lives in
-# ppccore.library (https://github.com/geosone/ppccore.library). The upstream makefile is left as it is.
+# The kernel for the card lives in ppccore.library (https://github.com/geosone/ppccore.library).
 # Can be used with add_subdirectory().
 cmake_minimum_required(VERSION 3.16)
 project(powerpc.library NONE)
