@@ -1075,7 +1075,10 @@ __entry struct PPCBase *LibInit(__reg("d0") struct PPCBase *ppcbase,
 
     struct Library* ppcemu;
 
-    if (ppcemu = OpenLibrary("ppc.library", 46L))
+    //SUP1200: ppc.library is the project's own PowerUP front end on the shared kernel. It is opened by the
+    //programs that want it and reaches the kernel through ppccore.library; opening it from here would
+    //make a circle (it starts this library).
+    if ((myBase->pp_DeviceID != DEVICE_SUP1200) && (ppcemu = OpenLibrary("ppc.library", 46L)))
     {
         if (ppcemu->lib_Revision < 41)
         {

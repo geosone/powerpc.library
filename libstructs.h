@@ -73,6 +73,8 @@ ULONG               zp_PageTableSize;
 ULONG               zp_CacheGap[2];
 ULONG               zp_MemSize;
 volatile ULONG      zp_DECCounter;
+ULONG               zp_PVR;                 //SUP1200: processor version and HID1 as the kernel found them,
+ULONG               zp_HID1;                //for the 68k side of the core (ppccore.library); set before STATUS_READY
 };
 
 struct InternalConsts {

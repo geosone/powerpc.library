@@ -1093,6 +1093,8 @@ PPCSETUP void setupPPC(__reg("r3") struct InitData* initData)
     PowerPCBase->pp_CacheDisDFlushAll = initData->id_Environment2 >> 24;
     PowerPCBase->pp_DebugLevel = initData->id_Environment1 >> 16;
     PowerPCBase->pp_CPUInfo = getPVR();
+    myZP->zp_PVR = getPVR();
+    myZP->zp_HID1 = getHID1();
     PowerPCBase->pp_PageTableSize = myZP->zp_PageTableSize;
 
     ULONG quantum = QUANTUM_100;
