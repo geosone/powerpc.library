@@ -279,6 +279,7 @@ struct BATArray             pp_ExceptionBATs[4];
 struct BATArray             pp_StoredBATs[4];
 struct BATArray             pp_SystemBATs[4];
 ULONG                       pp_SystemSegs[16];
+ULONG                       pp_TaskEntry;           /* where a task started from the 68k begins (front end) */
 #ifdef SUP1200
 ULONG                       pp_PadEnd[8];           /* the last line is not shared with a neighbour */
 #endif

@@ -25,6 +25,8 @@
 #include "libstructs.h"
 #include "constants.h"
 #include "Internalsppc.h"
+#define KLIST_SECTION PPCSETUP
+#include "kernellists.h"
 #pragma pack(pop)
 
 /********************************************************************************************
@@ -670,7 +672,7 @@ void setupEPIC(void)
 
 PPCSETUP void initSema(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("r4") struct SignalSemaphorePPC* SemaphorePPC)
 {
-    NewListPPC((struct List*)&SemaphorePPC->ssppc_SS.ss_WaitQueue);
+    kNewList((struct List*)&SemaphorePPC->ssppc_SS.ss_WaitQueue);
     struct LibSema* libSema = (struct LibSema*)SemaphorePPC;
 	SemaphorePPC->ssppc_SS.ss_Owner = 0;
 	SemaphorePPC->ssppc_SS.ss_NestCount = 0;
@@ -1049,33 +1051,33 @@ PPCSETUP void setupPPC(__reg("r3") struct InitData* initData)
     }
     struct PrivatePPCBase* PowerPCBase = (struct PrivatePPCBase*)myZP->zp_PowerPCBase;
 
-    NewListPPC((struct List*)&PowerPCBase->pp_WaitingTasks);
-    NewListPPC((struct List*)&PowerPCBase->pp_AllTasks);
-    NewListPPC((struct List*)&PowerPCBase->pp_Snoop);
-    NewListPPC((struct List*)&PowerPCBase->pp_Semaphores);
-    NewListPPC((struct List*)&PowerPCBase->pp_RemovedExc);
-    NewListPPC((struct List*)&PowerPCBase->pp_ReadyExc);
-    NewListPPC((struct List*)&PowerPCBase->pp_InstalledExc);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcInterrupt);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcIABR);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcPerfMon);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcTrace);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcSystemCall);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcDecrementer);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcFPUn);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcProgram);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcAlign);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcIAccess);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcDAccess);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcMCheck);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcSysMan);
-    NewListPPC((struct List*)&PowerPCBase->pp_ExcTherMan);
-    NewListPPC((struct List*)&PowerPCBase->pp_WaitTime);
-    NewListPPC((struct List*)&PowerPCBase->pp_Ports);
-    NewListPPC((struct List*)&PowerPCBase->pp_NewTasks);
-    NewListPPC((struct List*)&PowerPCBase->pp_ReadyTasks);
-    NewListPPC((struct List*)&PowerPCBase->pp_RemovedTasks);
-    NewListPPC((struct List*)&PowerPCBase->pp_MsgQueue);
+    kNewList((struct List*)&PowerPCBase->pp_WaitingTasks);
+    kNewList((struct List*)&PowerPCBase->pp_AllTasks);
+    kNewList((struct List*)&PowerPCBase->pp_Snoop);
+    kNewList((struct List*)&PowerPCBase->pp_Semaphores);
+    kNewList((struct List*)&PowerPCBase->pp_RemovedExc);
+    kNewList((struct List*)&PowerPCBase->pp_ReadyExc);
+    kNewList((struct List*)&PowerPCBase->pp_InstalledExc);
+    kNewList((struct List*)&PowerPCBase->pp_ExcInterrupt);
+    kNewList((struct List*)&PowerPCBase->pp_ExcIABR);
+    kNewList((struct List*)&PowerPCBase->pp_ExcPerfMon);
+    kNewList((struct List*)&PowerPCBase->pp_ExcTrace);
+    kNewList((struct List*)&PowerPCBase->pp_ExcSystemCall);
+    kNewList((struct List*)&PowerPCBase->pp_ExcDecrementer);
+    kNewList((struct List*)&PowerPCBase->pp_ExcFPUn);
+    kNewList((struct List*)&PowerPCBase->pp_ExcProgram);
+    kNewList((struct List*)&PowerPCBase->pp_ExcAlign);
+    kNewList((struct List*)&PowerPCBase->pp_ExcIAccess);
+    kNewList((struct List*)&PowerPCBase->pp_ExcDAccess);
+    kNewList((struct List*)&PowerPCBase->pp_ExcMCheck);
+    kNewList((struct List*)&PowerPCBase->pp_ExcSysMan);
+    kNewList((struct List*)&PowerPCBase->pp_ExcTherMan);
+    kNewList((struct List*)&PowerPCBase->pp_WaitTime);
+    kNewList((struct List*)&PowerPCBase->pp_Ports);
+    kNewList((struct List*)&PowerPCBase->pp_NewTasks);
+    kNewList((struct List*)&PowerPCBase->pp_ReadyTasks);
+    kNewList((struct List*)&PowerPCBase->pp_RemovedTasks);
+    kNewList((struct List*)&PowerPCBase->pp_MsgQueue);
 
     initSema(PowerPCBase, (struct SignalSemaphorePPC*)&PowerPCBase->pp_SemWaitList);
     initSema(PowerPCBase, (struct SignalSemaphorePPC*)&PowerPCBase->pp_SemTaskList);
@@ -1156,8 +1158,12 @@ PPCSETUP void setupPPC(__reg("r3") struct InitData* initData)
         }
     }
 
+    //What the kernel needs to know of the WarpOS front end. This is the only place where kernel or
+    //set-up code reads the front end's jump table: the code range in which a task is not switched
+    //away (its list functions) and where a task started from the 68k begins.
     PowerPCBase->pp_LowerLimit = *((ULONG*)(((ULONG)PowerPCBase + _LVOInsertPPC + 2)));
     PowerPCBase->pp_UpperLimit = *((ULONG*)(((ULONG)PowerPCBase + _LVOFindNamePPC + 2)));
+    PowerPCBase->pp_TaskEntry = *((ULONG*)(((ULONG)PowerPCBase + _LVOStartTask + 2)));
     PowerPCBase->pp_StdQuantum = quantum;
     PowerPCBase->pp_BusClock = busclock;
 

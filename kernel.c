@@ -24,6 +24,9 @@
 #include "constants.h"
 #include "libstructs.h"
 #include "Internalsppc.h"
+#define KLIST_SECTION PPCKERNEL
+#define KLIST_ALL
+#include "kernellists.h"
 #pragma pack(pop)
 
 #ifdef SUP1200
@@ -163,7 +166,7 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
 
                     while (msgFrame = KGetMsgFramePPC(PowerPCBase))
                     {
-                        AddTailPPC((struct List*)&PowerPCBase->pp_MsgQueue , (struct Node*)msgFrame);
+                        kAddTail((struct List*)&PowerPCBase->pp_MsgQueue , (struct Node*)msgFrame);
                     }
                     writememLongPPC(PowerPCBase->pp_BridgeMPIC, XMPI_P0EOI, 0);
                     break;
@@ -188,7 +191,7 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
 #endif
                     while (msgFrame = KGetMsgFramePPC(PowerPCBase))
                     {
-                        AddTailPPC((struct List*)&PowerPCBase->pp_MsgQueue, (struct Node*)msgFrame);
+                        kAddTail((struct List*)&PowerPCBase->pp_MsgQueue, (struct Node*)msgFrame);
 #ifdef SUP1200
                         gotMsg = 1;
 #endif
@@ -213,7 +216,7 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
 
                     while (msgFrame = KGetMsgFramePPC(PowerPCBase))
                     {
-                        AddTailPPC((struct List*)&PowerPCBase->pp_MsgQueue, (struct Node*)msgFrame);
+                        kAddTail((struct List*)&PowerPCBase->pp_MsgQueue, (struct Node*)msgFrame);
                     }
 
                     if (loadPCI(IMMR_ADDR_DEFAULT, IMMR_IMISR) & IMMR_IMISR_IM0I)
@@ -241,7 +244,7 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
 
                     while (msgFrame = KGetMsgFramePPC(PowerPCBase))
                     {
-                        AddTailPPC((struct List*)&PowerPCBase->pp_MsgQueue, (struct Node*)msgFrame);
+                        kAddTail((struct List*)&PowerPCBase->pp_MsgQueue, (struct Node*)msgFrame);
                     }
                     storePCI(PPC_EUMB_BASE, MPC107_IMISR, MPC107_IMISR_IPQI);
                     writememLongPPC(PPC_EUMB_EPICPROC, EPIC_EOI, 0);
@@ -285,36 +288,36 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
 
             struct ExcData* eData;
 
-            while (eData = (struct ExcData*)RemHeadPPC((struct List*)&PowerPCBase->pp_ReadyExc))
+            while (eData = (struct ExcData*)kRemHead((struct List*)&PowerPCBase->pp_ReadyExc))
             {
                 if (eData->ed_ExcID & EXCF_MCHECK)
-                    EnqueuePPC((struct List*)&PowerPCBase->pp_ExcMCheck, (struct Node*)eData);
+                    kEnqueue((struct List*)&PowerPCBase->pp_ExcMCheck, (struct Node*)eData);
                 if (eData->ed_ExcID & EXCF_DACCESS)
-                    EnqueuePPC((struct List*)&PowerPCBase->pp_ExcDAccess, (struct Node*)eData);
+                    kEnqueue((struct List*)&PowerPCBase->pp_ExcDAccess, (struct Node*)eData);
                 if (eData->ed_ExcID & EXCF_IACCESS)
-                    EnqueuePPC((struct List*)&PowerPCBase->pp_ExcIAccess, (struct Node*)eData);
+                    kEnqueue((struct List*)&PowerPCBase->pp_ExcIAccess, (struct Node*)eData);
                 if (eData->ed_ExcID & EXCF_INTERRUPT)
-                    EnqueuePPC((struct List*)&PowerPCBase->pp_ExcInterrupt, (struct Node*)eData);
+                    kEnqueue((struct List*)&PowerPCBase->pp_ExcInterrupt, (struct Node*)eData);
                 if (eData->ed_ExcID & EXCF_ALIGN)
-                    EnqueuePPC((struct List*)&PowerPCBase->pp_ExcAlign, (struct Node*)eData);
+                    kEnqueue((struct List*)&PowerPCBase->pp_ExcAlign, (struct Node*)eData);
                 if (eData->ed_ExcID & EXCF_PROGRAM)
-                    EnqueuePPC((struct List*)&PowerPCBase->pp_ExcProgram, (struct Node*)eData);
+                    kEnqueue((struct List*)&PowerPCBase->pp_ExcProgram, (struct Node*)eData);
                 if (eData->ed_ExcID & EXCF_FPUN)
-                    EnqueuePPC((struct List*)&PowerPCBase->pp_ExcFPUn, (struct Node*)eData);
+                    kEnqueue((struct List*)&PowerPCBase->pp_ExcFPUn, (struct Node*)eData);
                 if (eData->ed_ExcID & EXCF_DECREMENTER)
-                    EnqueuePPC((struct List*)&PowerPCBase->pp_ExcDecrementer, (struct Node*)eData);
+                    kEnqueue((struct List*)&PowerPCBase->pp_ExcDecrementer, (struct Node*)eData);
                 if (eData->ed_ExcID & EXCF_SC)
-                    EnqueuePPC((struct List*)&PowerPCBase->pp_ExcSystemCall, (struct Node*)eData);
+                    kEnqueue((struct List*)&PowerPCBase->pp_ExcSystemCall, (struct Node*)eData);
                 if (eData->ed_ExcID & EXCF_TRACE)
-                    EnqueuePPC((struct List*)&PowerPCBase->pp_ExcTrace, (struct Node*)eData);
+                    kEnqueue((struct List*)&PowerPCBase->pp_ExcTrace, (struct Node*)eData);
                 if (eData->ed_ExcID & EXCF_PERFMON)
-                    EnqueuePPC((struct List*)&PowerPCBase->pp_ExcPerfMon, (struct Node*)eData);
+                    kEnqueue((struct List*)&PowerPCBase->pp_ExcPerfMon, (struct Node*)eData);
                 if (eData->ed_ExcID & EXCF_IABR)
-                    EnqueuePPC((struct List*)&PowerPCBase->pp_ExcIABR, (struct Node*)eData);
+                    kEnqueue((struct List*)&PowerPCBase->pp_ExcIABR, (struct Node*)eData);
                 eData->ed_Flags |= EXCF_ACTIVE;
             }
 
-            while (eData = (struct ExcData*)RemHeadPPC((struct List*)&PowerPCBase->pp_RemovedExc))
+            while (eData = (struct ExcData*)kRemHead((struct List*)&PowerPCBase->pp_RemovedExc))
             {
                 ULONG nodeAddr = (ULONG)&eData->ed_LastExc;
                 for (int i=0; i<12; i++)
@@ -323,7 +326,7 @@ PPCKERNEL void Exception_Entry(__reg("r3") struct PrivatePPCBase* PowerPCBase, _
                     ULONG actNode = *((ULONG*)(nodeAddr));
                     if (actNode)
                     {
-                        RemovePPC((struct Node*)actNode);
+                        kRemove((struct Node*)actNode);
                     }
                 }
                 struct ExcData* lastExc = eData->ed_LastExc;
@@ -602,7 +605,7 @@ PPCFUNCTION void TaskCheck(__reg("r3") struct PrivatePPCBase* PowerPCBase)
                     currWait->wt_Task->tp_Task.tc_State = TS_READY;
                 }
                 currWait->wt_Task->tp_Task.tc_SigRecvd |= SIGF_WAIT;
-                RemovePPC((struct Node*)currWait);
+                kRemove((struct Node*)currWait);
             }
             currWait = nxtWait;
         }
@@ -616,8 +619,8 @@ PPCFUNCTION void TaskCheck(__reg("r3") struct PrivatePPCBase* PowerPCBase)
         if ((currWTask->tp_Task.tc_State == TS_READY) || (currWTask->tp_Task.tc_SigWait & currWTask->tp_Task.tc_SigRecvd))
         {
             currWTask->tp_Task.tc_State = TS_READY;
-            RemovePPC((struct Node*)currWTask);
-            AddTailPPC((struct List*)&PowerPCBase->pp_ReadyTasks, (struct Node*)currWTask); //Enqueue on pri?
+            kRemove((struct Node*)currWTask);
+            kAddTail((struct List*)&PowerPCBase->pp_ReadyTasks, (struct Node*)currWTask); //Enqueue on pri?
         }
         currWTask = nxtWTask;
     }
@@ -646,20 +649,20 @@ PPCKERNEL void HandleMsgs(__reg("r3") struct PrivatePPCBase* PowerPCBase)
                 struct TaskPPC* myTask = currMsg->mf_PPCTask;
                 if ((currMsg->mf_Identifier == ID_TPPC) && (!(myTask)))
                 {
-                    RemovePPC((struct Node*)currMsg);
-                    AddTailPPC((struct List*)&PowerPCBase->pp_NewTasks, (struct Node*)currMsg);
+                    kRemove((struct Node*)currMsg);
+                    kAddTail((struct List*)&PowerPCBase->pp_NewTasks, (struct Node*)currMsg);
                 }
                 else
                 {
                     struct MsgPortPPC* myPort = myTask->tp_Msgport;
                     if (myPort->mp_Semaphore.ssppc_SS.ss_QueueCount == -1)
                     {
-                        RemovePPC((struct Node*)currMsg);
+                        kRemove((struct Node*)currMsg);
 
                         ULONG signal = 1 << (myPort->mp_Port.mp_SigBit);
                         myTask->tp_Task.tc_SigRecvd |= signal;
 
-                        AddTailPPC(&myPort->mp_Port.mp_MsgList, (struct Node*)currMsg);
+                        kAddTail(&myPort->mp_Port.mp_MsgList, (struct Node*)currMsg);
                         if (currMsg->mf_Identifier == ID_DONE)
                         {
                             myTask->tp_Task.tc_SigAlloc = currMsg->mf_Arg[1];
@@ -686,7 +689,7 @@ PPCKERNEL void HandleMsgs(__reg("r3") struct PrivatePPCBase* PowerPCBase)
 
                 struct MsgFrame* oldMsg = (struct MsgFrame*)currMsg->mf_Arg[0];
 
-                RemovePPC((struct Node*)currMsg);
+                kRemove((struct Node*)currMsg);
                 KFreeMsgFramePPC(PowerPCBase, currMsg);
 
                 myPort = (struct MsgPortPPC*)oldMsg->mf_Message.mn_ReplyPort;
@@ -699,7 +702,7 @@ PPCKERNEL void HandleMsgs(__reg("r3") struct PrivatePPCBase* PowerPCBase)
 
                 ULONG signal = 1 << (myPort->mp_Port.mp_SigBit);
                 sigTask->tp_Task.tc_SigRecvd |= signal;
-                AddTailPPC(&myPort->mp_Port.mp_MsgList, (struct Node*)oldMsg);
+                kAddTail(&myPort->mp_Port.mp_MsgList, (struct Node*)oldMsg);
 
                 if (sigTask == PowerPCBase->pp_ThisPPCProc)
                 {
@@ -721,7 +724,7 @@ PPCKERNEL void HandleMsgs(__reg("r3") struct PrivatePPCBase* PowerPCBase)
 
                 struct Node* xMsg = (struct Node*)currMsg->mf_Arg[1];
 
-                RemovePPC((struct Node*)currMsg);
+                kRemove((struct Node*)currMsg);
                 KFreeMsgFramePPC(PowerPCBase, currMsg);
 
                 struct TaskPPC* sigTask = (struct TaskPPC*)myPort->mp_Port.mp_SigTask;
@@ -733,7 +736,7 @@ PPCKERNEL void HandleMsgs(__reg("r3") struct PrivatePPCBase* PowerPCBase)
 
                 ULONG signal = 1 << (myPort->mp_Port.mp_SigBit);
                 sigTask->tp_Task.tc_SigRecvd |= signal;
-                AddTailPPC(&myPort->mp_Port.mp_MsgList, xMsg);
+                kAddTail(&myPort->mp_Port.mp_MsgList, xMsg);
 
                 if (sigTask == PowerPCBase->pp_ThisPPCProc)
                 {
@@ -782,13 +785,13 @@ PPCKERNEL void HandleMsgs(__reg("r3") struct PrivatePPCBase* PowerPCBase)
                         }
                     }
                 }
-                RemovePPC((struct Node*)currMsg);
+                kRemove((struct Node*)currMsg);
                 KFreeMsgFramePPC(PowerPCBase, currMsg);
                 break;
             }
             default:
             {
-                RemovePPC((struct Node*)currMsg);
+                kRemove((struct Node*)currMsg);
                 KFreeMsgFramePPC(PowerPCBase, currMsg);
             }
         }
@@ -810,12 +813,12 @@ PPCKERNEL void SwitchPPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("
     {
         if (!(currTask))
         {
-            if (currTask = (struct TaskPPC*)RemHeadPPC((struct List*)&PowerPCBase->pp_NewTasks))
+            if (currTask = (struct TaskPPC*)kRemHead((struct List*)&PowerPCBase->pp_NewTasks))
             {
                 DispatchPPC(PowerPCBase, (struct MsgFrame*)currTask);
                 break;
             }
-            if (currTask = (struct TaskPPC*)RemHeadPPC((struct List*)&PowerPCBase->pp_ReadyTasks))
+            if (currTask = (struct TaskPPC*)kRemHead((struct List*)&PowerPCBase->pp_ReadyTasks))
             {
                 currTask->tp_Task.tc_State = TS_RUN;
                 PowerPCBase->pp_ThisPPCProc = currTask;
@@ -827,7 +830,7 @@ PPCKERNEL void SwitchPPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("
         }
         if (currTask->tp_Task.tc_State == TS_REMOVED)
         {
-            AddTailPPC((struct List*)&PowerPCBase->pp_RemovedTasks, (struct Node*)currTask);
+            kAddTail((struct List*)&PowerPCBase->pp_RemovedTasks, (struct Node*)currTask);
             currTask = NULL;
             PowerPCBase->pp_ThisPPCProc = currTask;
             iframe->if_Context.ec_SRR1 = MACHINESTATE_DEFAULT;
@@ -836,25 +839,25 @@ PPCKERNEL void SwitchPPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg("
         else if (currTask->tp_Task.tc_State == TS_CHANGING)
         {
             currTask->tp_Task.tc_State = TS_WAIT;
-            AddTailPPC((struct List*)&PowerPCBase->pp_WaitingTasks, (struct Node*)currTask);
+            kAddTail((struct List*)&PowerPCBase->pp_WaitingTasks, (struct Node*)currTask);
             currTask = NULL;
             PowerPCBase->pp_ThisPPCProc = currTask;
         }
         else
         {
-            if (currTask = (struct TaskPPC*)RemHeadPPC((struct List*)&PowerPCBase->pp_NewTasks))
+            if (currTask = (struct TaskPPC*)kRemHead((struct List*)&PowerPCBase->pp_NewTasks))
             {
                 struct TaskPPC* oldTask = PowerPCBase->pp_ThisPPCProc;
                 oldTask->tp_Task.tc_State = TS_READY;
-                AddTailPPC((struct List*)&PowerPCBase->pp_ReadyTasks, (struct Node*)oldTask);
+                kAddTail((struct List*)&PowerPCBase->pp_ReadyTasks, (struct Node*)oldTask);
                 DispatchPPC(PowerPCBase, (struct MsgFrame*)currTask);
             }
-            else if (currTask = (struct TaskPPC*)RemHeadPPC((struct List*)&PowerPCBase->pp_ReadyTasks))
+            else if (currTask = (struct TaskPPC*)kRemHead((struct List*)&PowerPCBase->pp_ReadyTasks))
             {
                 struct TaskPPC* oldTask = PowerPCBase->pp_ThisPPCProc;
                 oldTask->tp_Task.tc_State = TS_READY;
                 currTask->tp_Task.tc_State = TS_RUN;
-                AddTailPPC((struct List*)&PowerPCBase->pp_ReadyTasks, (struct Node*)oldTask);
+                kAddTail((struct List*)&PowerPCBase->pp_ReadyTasks, (struct Node*)oldTask);
                 PowerPCBase->pp_ThisPPCProc = currTask;
                 iframe = (struct iframe*)currTask->tp_ContextMem;
                 currTask->tp_Task.tc_SPReg = (APTR)iframe->if_Context.ec_GPR[1];
@@ -893,22 +896,22 @@ PPCKERNEL void DispatchPPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg
     newTask->nt_Task.pt_Task.tp_Task.tc_SPUpper = (APTR)((ULONG)newTask->nt_Task.pt_Task.tp_StackMem + newTask->nt_Task.pt_Task.tp_StackSize);
     newTask->nt_Task.pt_Task.tp_Task.tc_SPReg   = (APTR)((ULONG)newTask->nt_Task.pt_Task.tp_Task.tc_SPUpper - 32);
 
-    NewListPPC((struct List*)&newTask->nt_Task.pt_Task.tp_Task.tc_MemEntry);
+    kNewList((struct List*)&newTask->nt_Task.pt_Task.tp_Task.tc_MemEntry);
     newTask->nt_Task.pt_Task.tp_Task.tc_SigAlloc = myFrame->mf_Arg[1];
     PowerPCBase->pp_ThisPPCProc = (struct TaskPPC*)newTask;
 
     newTask->nt_Task.pt_Task.tp_TaskPtr = &newTask->nt_TaskPtr;
     newTask->nt_TaskPtr.tptr_Task = (struct TaskPPC*)newTask;
     newTask->nt_TaskPtr.tptr_Node.ln_Name = newTask->nt_Task.pt_Task.tp_Task.tc_Node.ln_Name;
-    AddTailPPC((struct List*)&PowerPCBase->pp_AllTasks, (struct Node*)&newTask->nt_TaskPtr);
+    kAddTail((struct List*)&PowerPCBase->pp_AllTasks, (struct Node*)&newTask->nt_TaskPtr);
 
     PowerPCBase->pp_NumAllTasks += 1;
 
-    NewListPPC((struct List*)&newTask->nt_Task.pt_Task.tp_TaskPools);
-    NewListPPC((struct List*)&newTask->nt_Port.mp_IntMsg);
-    NewListPPC((struct List*)&newTask->nt_Port.mp_Port.mp_MsgList);
+    kNewList((struct List*)&newTask->nt_Task.pt_Task.tp_TaskPools);
+    kNewList((struct List*)&newTask->nt_Port.mp_IntMsg);
+    kNewList((struct List*)&newTask->nt_Port.mp_Port.mp_MsgList);
     newTask->nt_Port.mp_Port.mp_SigBit = SIGB_DOS;
-    NewListPPC((struct List*)&newTask->nt_Port.mp_Semaphore.ssppc_SS.ss_WaitQueue);
+    kNewList((struct List*)&newTask->nt_Port.mp_Semaphore.ssppc_SS.ss_WaitQueue);
     newTask->nt_Port.mp_Semaphore.ssppc_SS.ss_Owner = NULL;
     newTask->nt_Port.mp_Semaphore.ssppc_SS.ss_NestCount = 0;
     newTask->nt_Port.mp_Semaphore.ssppc_SS.ss_QueueCount = -1;
@@ -921,7 +924,7 @@ PPCKERNEL void DispatchPPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg
     struct iframe* newFrame = (struct iframe*)&newTask->nt_Context;
 
     newFrame->if_Context.ec_SRR1 = MACHINESTATE_DEFAULT;
-    newFrame->if_Context.ec_UPC.ec_SRR0 = *((ULONG*)((ULONG)PowerPCBase + 2 + _LVOStartTask));
+    newFrame->if_Context.ec_UPC.ec_SRR0 = PowerPCBase->pp_TaskEntry;   //set by the front end's registration (setupppc.c)
     newFrame->if_Context.ec_GPR[1] = (ULONG)newTask->nt_Task.pt_Task.tp_Task.tc_SPReg;
     newFrame->if_Context.ec_GPR[2] = NULL;
     newFrame->if_Context.ec_GPR[3] = (ULONG)PowerPCBase;
@@ -930,8 +933,8 @@ PPCKERNEL void DispatchPPC(__reg("r3") struct PrivatePPCBase* PowerPCBase, __reg
     ULONG* EndofStack = (APTR)newFrame->if_Context.ec_GPR[1];
     EndofStack[0] = 0; //Clear end of stack chain for SwapStack
 
-    CopyMemPPC(&PowerPCBase->pp_SystemBATs, &newFrame->if_BATs, sizeof(struct BATArray) * 4);
-    CopyMemPPC(&PowerPCBase->pp_SystemBATs, newTask->nt_Task.pt_Task.tp_BATStorage, sizeof(struct BATArray) * 4);
+    kCopyMem(&PowerPCBase->pp_SystemBATs, &newFrame->if_BATs, sizeof(struct BATArray) * 4);
+    kCopyMem(&PowerPCBase->pp_SystemBATs, newTask->nt_Task.pt_Task.tp_BATStorage, sizeof(struct BATArray) * 4);
 
     for (int i = 0; i < 16; i++)
     {
@@ -1753,6 +1756,6 @@ PPCKERNEL void CommonExcError(__reg("r3") struct PrivatePPCBase* PowerPCBase, __
 
     PowerPCBase->pp_ThisPPCProc->tp_Task.tc_State = TS_REMOVED;
     PowerPCBase->pp_ThisPPCProc->tp_Flags |= TASKPPCF_CRASHED;
-    RemovePPC((struct Node*)PowerPCBase->pp_ThisPPCProc->tp_TaskPtr);
+    kRemove((struct Node*)PowerPCBase->pp_ThisPPCProc->tp_TaskPtr);
     SwitchPPC(PowerPCBase, iframe);
 }
