@@ -6,16 +6,14 @@ PowerPCAmiga
 > here. Work in progress, tried only in an emulator; see the commit history for what has been added.
 > Licence unchanged (MIT, as upstream).
 >
-> Build for the card, on Linux with vbcc, vasm and vlink (`CMakeLists.txt`):
-> `cmake -S . -B build -DWARPOS_INCLUDE=<include directory of the WarpOS developer files> && cmake --build build`.
-> The WarpOS developer files are not part of this repository. `buildsupport/` holds what the build needs
-> besides the tools: a vbcc front-end configuration, two small C headers and the generator of the inline
-> call header (written by the SpeedUP project, MIT like the rest of this repository).
->
-> The kernel in this library is being moved into `ppccore.library` (https://github.com/geosone/ppccore.library),
-> so that this library and a PowerUP `ppc.library` can use the PowerPC at the same time. First step
-> (2026-12-28): on this card the library no longer opens `ppc.library` itself, and the kernel publishes
-> the processor version and HID1 in its page for the 68k side of that library.
+> **Since 2026-12-28 the kernel for this card lives in `ppccore.library`**
+> (https://github.com/geosone/ppccore.library), so that this library and a PowerUP `ppc.library` can use the
+> PowerPC at the same time and either can be unloaded while the other goes on. What is built here for the
+> card is the WarpOS front end only (`frontend/powerpc_frontend.c`): it opens `ppccore.library` and has the
+> WarpOS library base entered into the library list.
+> Build: `cmake -S . -B build && cmake --build build` (needs `m68k-amigaos-gcc`).
+> The kernel sources in the top directory are the upstream ones with this card's changes up to that day;
+> they are not built from here any more.
 > The rest of this file is the upstream description.
 
 This project is a reimplementation of WarpOS for various PPC PCI cards for
